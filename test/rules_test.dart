@@ -35,14 +35,14 @@ Parcel parcel(ParcelStatus status, {double? weightKg}) => Parcel(
 void main() {
   group('үнэ', () {
     test('даалгаврын жишээнүүд (тариф 2500)', () {
-      expect(calculatePrice(2.5, tariff: 2500), 6250);
-      expect(calculatePrice(1.234, tariff: 2500), 3085);
-      expect(calculatePrice(0.5, tariff: 2500), 3000);
+      expect(uneBodoh(2.5, tarif: 2500), 6250);
+      expect(uneBodoh(1.234, tarif: 2500), 3085);
+      expect(uneBodoh(0.5, tarif: 2500), 3000);
     });
 
     test('өөрийн тариф: код 6-гаар төгссөн → 3100', () {
-      expect(AppConfig.tariffPerKg, 3100);
-      expect(calculatePrice(2), 6200);
+      expect(AppConfig.kgTarif, 3100);
+      expect(uneBodoh(2), 6200);
     });
   });
 
@@ -79,25 +79,25 @@ void main() {
     });
 
     test('жингүй ачаа тээвэрт гарахгүй', () {
-      expect(advanceError(admin, parcel(ParcelStatus.warehouse)), isNotNull);
+      expect(tuluvAldaa(admin, parcel(ParcelStatus.warehouse)), isNotNull);
       expect(
-        advanceError(admin, parcel(ParcelStatus.warehouse, weightKg: 1)),
+        tuluvAldaa(admin, parcel(ParcelStatus.warehouse, weightKg: 1)),
         isNull,
       );
     });
 
     test('хэрэглэгч жин, төлөв өөрчлөхгүй', () {
-      expect(advanceError(bat, parcel(ParcelStatus.registered)), isNotNull);
-      expect(weighError(bat, parcel(ParcelStatus.warehouse)), isNotNull);
-      expect(weighError(admin, parcel(ParcelStatus.warehouse)), isNull);
-      expect(weighError(admin, parcel(ParcelStatus.registered)), isNotNull);
+      expect(tuluvAldaa(bat, parcel(ParcelStatus.registered)), isNotNull);
+      expect(jinAldaa(bat, parcel(ParcelStatus.warehouse)), isNotNull);
+      expect(jinAldaa(admin, parcel(ParcelStatus.warehouse)), isNull);
+      expect(jinAldaa(admin, parcel(ParcelStatus.registered)), isNotNull);
     });
 
     test('засах, устгах: зөвхөн эзэн, зөвхөн «Бүртгүүлсэн»', () {
-      expect(editError(bat, parcel(ParcelStatus.registered)), isNull);
-      expect(editError(dorj, parcel(ParcelStatus.registered)), isNotNull);
-      expect(editError(admin, parcel(ParcelStatus.registered)), isNotNull);
-      expect(editError(bat, parcel(ParcelStatus.warehouse)), isNotNull);
+      expect(zasahAldaa(bat, parcel(ParcelStatus.registered)), isNull);
+      expect(zasahAldaa(dorj, parcel(ParcelStatus.registered)), isNotNull);
+      expect(zasahAldaa(admin, parcel(ParcelStatus.registered)), isNotNull);
+      expect(zasahAldaa(bat, parcel(ParcelStatus.warehouse)), isNotNull);
     });
   });
 

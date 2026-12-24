@@ -27,11 +27,11 @@ class AuthRepository {
     required String phone,
     required String password,
   }) async {
-    final error =
+    final aldaa =
         validateName(name) ??
         validatePhone(phone) ??
         validatePassword(password);
-    if (error != null) throw AppException(error);
+    if (aldaa != null) throw AppException(aldaa);
     try {
       final id = await _users.insert(
         name: name.trim(),
@@ -50,13 +50,13 @@ class AuthRepository {
   }
 
   Future<AppUser> login(String phone, String password) async {
-    final found = await _users.findByPhone(phone.trim());
-    if (found == null || !hasher.verify(password, found.passwordHash)) {
+    final oldson = await _users.findByPhone(phone.trim());
+    if (oldson == null || !hasher.verify(password, oldson.passwordHash)) {
       // ali n buruug helehgui, burtgeltei utas taah bolomj ugnu
       throw const AppException('Утас эсвэл нууц үг буруу');
     }
-    await _prefs.setInt(_sessionKey, found.user.id);
-    return found.user;
+    await _prefs.setInt(_sessionKey, oldson.user.id);
+    return oldson.user;
   }
 
   // role-iig prefs-ees bish db-ees unshina

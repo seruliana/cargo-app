@@ -7,26 +7,26 @@ import '../models/app_user.dart';
 import '../models/parcel.dart';
 import 'local/parcel_dao.dart';
 
-// durem shalgaad dao duudna, actor = uildel hiij bui hun
+// durem shalgaad dao duudna, hen = uildel hiij bui hun
 class ParcelRepository {
   ParcelRepository(this._parcels);
 
   final ParcelDao _parcels;
 
   Future<Parcel> add(
-    AppUser actor, {
+    AppUser hen, {
     required String trackCode,
     required String description,
   }) async {
-    if (actor.isAdmin) throw const AppException('Админ ачаа нэмэхгүй');
-    final error =
+    if (hen.isAdmin) throw const AppException('Админ ачаа нэмэхгүй');
+    final aldaa =
         validateTrackCode(trackCode) ?? validateDescription(description);
-    if (error != null) throw AppException(error);
+    if (aldaa != null) throw AppException(aldaa);
     try {
       final id = await _parcels.insert(
         trackCode: normalizeTrackCode(trackCode),
         description: description.trim(),
-        ownerId: actor.id,
+        ownerId: hen.id,
       );
       return await _require(id);
     } on DatabaseException catch (e) {
@@ -37,14 +37,13 @@ class ParcelRepository {
     }
   }
 
-  Future<List<Parcel>> myParcels(AppUser actor) =>
-      _parcels.findByOwner(actor.id);
+  Future<List<Parcel>> myParcels(AppUser hen) => _parcels.findByOwner(hen.id);
 
   // tuluviig neg l alham uragshluulna
-  Future<Parcel> advance(AppUser actor, int parcelId) async {
+  Future<Parcel> advance(AppUser hen, int parcelId) async {
     final parcel = await _require(parcelId);
-    final error = advanceError(actor, parcel);
-    if (error != null) throw AppException(error);
+    final aldaa = tuluvAldaa(hen, parcel);
+    if (aldaa != null) throw AppException(aldaa);
     final changed = await _parcels.changeStatus(
       parcelId,
       parcel.status,
@@ -54,8 +53,8 @@ class ParcelRepository {
     return _require(parcelId);
   }
 
-  // TODO: setWeight: weighError + validateWeight -> calculatePrice -> dao
-  // TODO: update, delete: editError -> dao
+  // TODO: setWeight: jinAldaa + validateWeight -> uneBodoh -> dao
+  // TODO: update, delete: zasahAldaa -> dao
   // TODO: detail: achaa + tuuh, user zuvhun uuriinhuu
   // TODO: search (track code, utas, tuluv), countByStatus: zuvhun admin
 

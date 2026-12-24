@@ -24,16 +24,20 @@ flutter test
 ```
 lib/
   main.dart, app.dart   эхлүүлэх, давхаргуудыг холбох
-  core/                 дүрэм: үнэ, validator, эрх ба төлөв, hash; router
+  core/                 дүрэм: үнэ, validator, эрх ба төлөв, hash; router, өнгө
   models/               AppUser, Parcel, ParcelStatus, StatusEntry
   data/
     local/              SQLite: схем ба DAO (зөвхөн SQL)
     *_repository.dart   дүрэм шалгаад DAO дуудна
+  providers/            UI-ийн төлөв: AuthProvider
   screens/              дэлгэцүүд (SQL, дүрэм байхгүй)
+    widgets/            дэлгэцүүдийн нийтлэг хэсэг
 test/
 ```
 
-Өгөгдлийн урсгал: Screen → Repository (дүрэм) → DAO (SQL) → SQLite. UI-ийн төлөвийн Provider-ууд дэлгэцүүдтэйгээ хамт нэмэгдэнэ.
+Өгөгдлийн урсгал: Screen → Provider → Repository (дүрэм) → DAO (SQL) → SQLite.
+
+Ролийн хамгаалалт: `core/router.dart` доторх `zamShalgah` зам бүрийг шалгаж, хэрэглэгч `/admin`, админ `/user` руу орвол өөрийнх нь нүүр рүү буцаана.
 
 ## Нэмэлт сангууд
 
@@ -43,13 +47,11 @@ test/
 
 ## Ашигласан эх сурвалж, AI
 
-- Claude: төслийн анхны бүтэц, `core/` дүрмүүд, SQLite схем, нэвтрэлтийн логик, эхний тестүүд
+- Claude: төслийн анхны бүтэц, `core/` дүрмүүд, SQLite схем, router-ийн хамгаалалт, тестүүд
 - Лаб 5: `openAppDatabase` функцийн хэлбэр
 
 ## Хийж амжаагүй зүйл
 
-- [ ] AuthProvider, нэвтрэх ба бүртгүүлэх дэлгэц
-- [ ] Роль тус бүрийн нүүр дэлгэц, router-ийн redirect хамгаалалт
 - [ ] Хэрэглэгч: жагсаалт (ачаалж буй, алдаа, хоосон, өгөгдөлтэй), ачаа нэмэх, засах, устгах
 - [ ] Хэрэглэгч: олгогдоогүй ачааны нийт төлбөр, дэлгэрэнгүй ба түүх
 - [ ] Админ: бүх ачаа эзний нэр, утастай, хайлт, шүүлт, төлөв тус бүрийн тоо

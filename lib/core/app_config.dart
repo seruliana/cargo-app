@@ -5,7 +5,7 @@ class AppConfig {
   static const studentCode = '23b1num1396';
 
   // 1 kg tarif = 2500 + 100 * (oyutnii codnii suuliin tsifr)
-  static final int tariffPerKg =
+  static final int kgTarif =
       2500 + 100 * int.parse(studentCode[studentCode.length - 1]);
 
   static const minPrice = 3000;
