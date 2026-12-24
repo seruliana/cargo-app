@@ -2,9 +2,11 @@ import 'package:sqflite/sqflite.dart' show DatabaseException;
 
 import '../core/app_exception.dart';
 import '../core/parcel_rules.dart';
+import '../core/pricing.dart';
 import '../core/validators.dart';
 import '../models/app_user.dart';
 import '../models/parcel.dart';
+import '../models/parcel_status.dart';
 import 'local/parcel_dao.dart';
 
 // durem shalgaad dao duudna, hen = uildel hiij bui hun
@@ -53,10 +55,54 @@ class ParcelRepository {
     return _require(parcelId);
   }
 
-  // TODO: setWeight: jinAldaa + validateWeight -> uneBodoh -> dao
+  // jin oruulahad une avtomataar bodogdono
+  Future<Parcel> setWeight(AppUser hen, int parcelId, String jinText) async {
+    final parcel = await _require(parcelId);
+    final aldaa = jinAldaa(hen, parcel) ?? validateWeight(jinText);
+    if (aldaa != null) throw AppException(aldaa);
+    final jin = parseWeight(jinText)!;
+    final changed = await _parcels.setWeight(
+      parcelId,
+      jin: jin,
+      une: uneBodoh(jin),
+    );
+    if (!changed) throw const AppException('Төлөв аль хэдийн өөрчлөгдсөн');
+    return _require(parcelId);
+  }
+
+  // buh hunii achaa, zuvhun admin
+  Future<List<EzentelParcel>> search(
+    AppUser hen, {
+    String hailt = '',
+    ParcelStatus? tuluv,
+  }) async {
+    _zuvhunAdmin(hen);
+    return _parcels.search(hailt: hailt.trim(), tuluv: tuluv);
+  }
+
+  Future<Map<ParcelStatus, int>> countByStatus(AppUser hen) async {
+    _zuvhunAdmin(hen);
+    return _parcels.countByStatus();
+  }
+
+  // achaa + ezen + tuuh, user zuvhun uuriinhuu
+  Future<({EzentelParcel achaa, List<StatusEntry> tuuh})> detail(
+    AppUser hen,
+    int parcelId,
+  ) async {
+    final achaa = await _parcels.findWithOwner(parcelId);
+    // busdiin achaa baigaag ch medegdehgui
+    if (achaa == null || (!hen.isAdmin && achaa.parcel.ownerId != hen.id)) {
+      throw const AppException('Ачаа олдсонгүй');
+    }
+    return (achaa: achaa, tuuh: await _parcels.history(parcelId));
+  }
+
   // TODO: update, delete: zasahAldaa -> dao
-  // TODO: detail: achaa + tuuh, user zuvhun uuriinhuu
-  // TODO: search (track code, utas, tuluv), countByStatus: zuvhun admin
+
+  void _zuvhunAdmin(AppUser hen) {
+    if (!hen.isAdmin) throw const AppException('Зөвхөн админ үзнэ');
+  }
 
   Future<Parcel> _require(int id) async {
     final parcel = await _parcels.findById(id);

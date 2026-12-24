@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 
 // app-iin 4 undsen ungu, uurchluh bol zuvhun endees zasna
 class Ungu {

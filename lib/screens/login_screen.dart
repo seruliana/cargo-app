@@ -1,11 +1,11 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../core/router.dart';
 import '../core/validators.dart';
 import '../providers/auth_provider.dart';
-import 'widgets/auth_form.dart';
+import 'widgets/ilgeeh_form.dart';
 import 'widgets/cargo_app_bar.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -30,7 +30,7 @@ class _LoginScreenState extends State<LoginScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: CargoAppBar(garchig: 'Нэвтрэх'),
-      body: AuthForm(
+      body: IlgeehForm(
         submitLabel: 'Нэвтрэх',
         // amjilttai bol router uuruu nuur delgets ruu shiljuulne
         onSubmit: () =>

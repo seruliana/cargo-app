@@ -1,28 +1,30 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 
 import '../../core/app_exception.dart';
 
-// login, register 2-iin niitleg heseg:
+// login, register, achaa nemeh, jin burtgeh form-iin niitleg heseg:
 // validator shalgah, ilgeej bui uyed tovch haah, aldaa haruulah
-class AuthForm extends StatefulWidget {
-  const AuthForm({
+class IlgeehForm extends StatefulWidget {
+  const IlgeehForm({
     super.key,
     required this.fields,
     required this.submitLabel,
     required this.onSubmit,
     this.footer,
+    this.padding = const EdgeInsets.all(24),
   });
 
   final List<Widget> fields;
   final String submitLabel;
   final Future<void> Function() onSubmit;
   final Widget? footer;
+  final EdgeInsets padding;
 
   @override
-  State<AuthForm> createState() => _AuthFormState();
+  State<IlgeehForm> createState() => _IlgeehFormState();
 }
 
-class _AuthFormState extends State<AuthForm> {
+class _IlgeehFormState extends State<IlgeehForm> {
   final _formKey = GlobalKey<FormState>();
   bool _ilgeejBaina = false;
   String? _aldaa;
@@ -36,11 +38,8 @@ class _AuthFormState extends State<AuthForm> {
     String? aldaa;
     try {
       await widget.onSubmit();
-    } on AppException catch (e) {
-      aldaa = e.message;
     } catch (e) {
-      debugPrint('auth: $e');
-      aldaa = 'Алдаа гарлаа. Дахин оролдоно уу';
+      aldaa = aldaaText(e);
     }
     // amjilttai bol router ene delgetsiig haasan baij bolno
     if (!mounted) return;
@@ -55,7 +54,7 @@ class _AuthFormState extends State<AuthForm> {
     final aldaa = _aldaa;
     return SafeArea(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
+        padding: widget.padding,
         child: Form(
           key: _formKey,
           child: Column(

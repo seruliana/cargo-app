@@ -1,28 +1,38 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
-import '../providers/auth_provider.dart';
+import '../core/router.dart';
+import '../providers/user_parcels_provider.dart';
 import 'widgets/cargo_app_bar.dart';
 import 'widgets/logout_button.dart';
+import 'widgets/parcel_card.dart';
+import 'widgets/tuluvt_body.dart';
 
-// TODO: uuriin achaanii jagsaalt, niit tulbur, achaa nemeh
+// TODO: niit tulbur, delgerengui, zasah, ustgah
 class UserHomeScreen extends StatelessWidget {
   const UserHomeScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
-    // garah uyed neg agshin null bolno
-    final ner = context.watch<AuthProvider>().hereglegch?.name ?? '';
     return Scaffold(
-      appBar: CargoAppBar(
+      appBar: const CargoAppBar(
         garchig: 'Миний ачаа',
-        actions: const [LogoutButton()],
+        actions: [LogoutButton()],
       ),
-      body: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          spacing: 8,
-          children: [Text('Сайн байна уу, $ner'), const Text('Ачаа алга')],
+      floatingActionButton: FloatingActionButton(
+        tooltip: 'Ачаа нэмэх',
+        onPressed: () => context.go(Routes.addParcel),
+        child: const Icon(Icons.add),
+      ),
+      body: TuluvtBody(
+        provider: context.watch<UserParcelsProvider>(),
+        hoosonText: (achaanuud) => achaanuud.isEmpty ? 'Ачаа алга' : null,
+        builder: (achaanuud) => ListView.builder(
+          // suuliin mur "+" tovchnii door orohgui
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 88),
+          itemCount: achaanuud.length,
+          itemBuilder: (_, i) => ParcelCard(parcel: achaanuud[i]),
         ),
       ),
     );

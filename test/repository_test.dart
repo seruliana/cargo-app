@@ -80,4 +80,88 @@ void main() {
       ParcelStatus.warehouse,
     ]);
   });
+
+  group('админы үйлдэл', () {
+    late AppUser bat, admin;
+    late int id;
+
+    setUp(() async {
+      bat = await registerBat();
+      admin = await loginAdmin();
+      final p = await parcels.add(
+        bat,
+        trackCode: 'ABCD1234',
+        description: 'Ном',
+      );
+      id = p.id;
+    });
+
+    test('жин зөвхөн «Агуулахад ирсэн» төлөвт, үнэ өөрөө бодогдоно', () async {
+      await expectLater(parcels.setWeight(admin, id, '2'), throwsApp);
+      await parcels.advance(admin, id);
+      await expectLater(parcels.setWeight(bat, id, '2'), throwsApp);
+      await expectLater(parcels.setWeight(admin, id, '0'), throwsApp);
+      await expectLater(parcels.setWeight(admin, id, '1001'), throwsApp);
+
+      final p = await parcels.setWeight(admin, id, '2,5');
+      expect(p.weightKg, 2.5);
+      expect(p.price, 7750);
+
+      await parcels.advance(admin, id);
+      await expectLater(parcels.setWeight(admin, id, '3'), throwsApp);
+    });
+
+    test('трак код, утсаар хайж, төлвөөр шүүнэ', () async {
+      final dorj = await auth.register(
+        name: 'Дорж',
+        phone: '88001122',
+        password: 'secret1',
+      );
+      final p2 = await parcels.add(
+        dorj,
+        trackCode: 'XYZ98765',
+        description: 'Гутал',
+      );
+      await parcels.advance(admin, p2.id);
+
+      Future<List<String>> haih({
+        String hailt = '',
+        ParcelStatus? tuluv,
+      }) async => (await parcels.search(
+        admin,
+        hailt: hailt,
+        tuluv: tuluv,
+      )).map((e) => e.parcel.trackCode).toList();
+
+      expect(await haih(), ['XYZ98765', 'ABCD1234']);
+      expect(await haih(hailt: ' abcd '), ['ABCD1234']);
+      expect(await haih(hailt: '8800'), ['XYZ98765']);
+      expect(await haih(tuluv: ParcelStatus.warehouse), ['XYZ98765']);
+      expect(await haih(hailt: 'abcd', tuluv: ParcelStatus.warehouse), isEmpty);
+      // % n LIKE-iin tusgai temdegt, engiin temdegt shig haina
+      expect(await haih(hailt: '%'), isEmpty);
+      expect(await haih(hailt: "' OR 1=1 --"), isEmpty);
+
+      final olson = (await parcels.search(admin, hailt: '8800')).single;
+      expect(olson.ezniiNer, 'Дорж');
+      expect(olson.ezniiUtas, '88001122');
+
+      final too = await parcels.countByStatus(admin);
+      expect(too[ParcelStatus.registered], 1);
+      expect(too[ParcelStatus.warehouse], 1);
+      expect(too[ParcelStatus.delivered], 0);
+    });
+
+    test('хэрэглэгч бүх ачааг болон бусдын ачааг харахгүй', () async {
+      final dorj = await auth.register(
+        name: 'Дорж',
+        phone: '88001122',
+        password: 'secret1',
+      );
+      await expectLater(parcels.search(bat), throwsApp);
+      await expectLater(parcels.countByStatus(bat), throwsApp);
+      await expectLater(parcels.detail(dorj, id), throwsApp);
+      expect((await parcels.detail(bat, id)).tuuh.length, 1);
+    });
+  });
 }

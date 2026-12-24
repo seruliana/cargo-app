@@ -1,4 +1,5 @@
 import 'package:cargo_app/core/app_config.dart';
+import 'package:cargo_app/core/format.dart';
 import 'package:cargo_app/core/parcel_rules.dart';
 import 'package:cargo_app/core/password_hasher.dart';
 import 'package:cargo_app/core/pricing.dart';
@@ -108,5 +109,13 @@ void main() {
     expect(hash == hasher.hash('secret1'), isFalse);
     expect(hasher.verify('secret1', hash), isTrue);
     expect(hasher.verify('secret2', hash), isFalse);
+  });
+
+  test('үнэ, жин, огноо харуулах хэлбэр', () {
+    expect(tugrug(900), '900₮');
+    expect(tugrug(3100000), '3,100,000₮');
+    expect(jinText(2), '2 кг');
+    expect(jinText(2.5), '2.5 кг');
+    expect(ognooText(DateTime(2026, 1, 5, 9, 7)), '2026.01.05 09:07');
   });
 }

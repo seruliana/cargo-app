@@ -35,6 +35,25 @@ class Parcel {
   final int? price;
 }
 
+// admin-d haragdah achaa: ezniih n ner, utastai
+class EzentelParcel {
+  const EzentelParcel({
+    required this.parcel,
+    required this.ezniiNer,
+    required this.ezniiUtas,
+  });
+
+  factory EzentelParcel.fromMap(Map<String, Object?> map) => EzentelParcel(
+    parcel: Parcel.fromMap(map),
+    ezniiNer: map['owner_name'] as String,
+    ezniiUtas: map['owner_phone'] as String,
+  );
+
+  final Parcel parcel;
+  final String ezniiNer;
+  final String ezniiUtas;
+}
+
 // tuuhiin neg mur
 class StatusEntry {
   const StatusEntry({required this.status, required this.changedAt});

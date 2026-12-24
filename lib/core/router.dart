@@ -1,8 +1,14 @@
 import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
 
+import '../data/parcel_repository.dart';
 import '../models/app_user.dart';
+import '../providers/admin_parcels_provider.dart';
 import '../providers/auth_provider.dart';
+import '../providers/user_parcels_provider.dart';
+import '../screens/add_parcel_screen.dart';
 import '../screens/admin_home_screen.dart';
+import '../screens/admin_parcel_screen.dart';
 import '../screens/login_screen.dart';
 import '../screens/register_screen.dart';
 import '../screens/splash_screen.dart';
@@ -16,6 +22,9 @@ class Routes {
   static const register = '/login/register';
   static const user = '/user';
   static const admin = '/admin';
+  static const addParcel = '/user/add';
+
+  static String adminParcel(int id) => '/admin/parcels/$id';
 }
 
 // zam burd shalgana: null bol oruulna, ugui bol butsaah zam
@@ -53,7 +62,49 @@ GoRouter createRouter(AuthProvider auth) => GoRouter(
         GoRoute(path: 'register', builder: (_, _) => const RegisterScreen()),
       ],
     ),
-    GoRoute(path: Routes.user, builder: (_, _) => const UserHomeScreen()),
-    GoRoute(path: Routes.admin, builder: (_, _) => const AdminHomeScreen()),
+    // ShellRoute: dotorh delgetsuud neg jagsaaltiin provider-iig huvaaltsana
+    // garahad ustaj, daraagiin hun nevtrehed shineer uusne
+    ShellRoute(
+      builder: (_, _, child) => ChangeNotifierProvider(
+        create: (context) => UserParcelsProvider(
+          context.read<ParcelRepository>(),
+          context.read<AuthProvider>().hereglegch!,
+        )..achaalah(),
+        child: child,
+      ),
+      routes: [
+        GoRoute(
+          path: Routes.user,
+          builder: (_, _) => const UserHomeScreen(),
+          routes: [
+            GoRoute(path: 'add', builder: (_, _) => const AddParcelScreen()),
+          ],
+        ),
+      ],
+    ),
+    ShellRoute(
+      builder: (_, _, child) => ChangeNotifierProvider(
+        create: (context) => AdminParcelsProvider(
+          context.read<ParcelRepository>(),
+          context.read<AuthProvider>().hereglegch!,
+        )..achaalah(),
+        child: child,
+      ),
+      routes: [
+        GoRoute(
+          path: Routes.admin,
+          builder: (_, _) => const AdminHomeScreen(),
+          routes: [
+            GoRoute(
+              path: 'parcels/:id',
+              builder: (_, state) => AdminParcelScreen(
+                // too bish id bol 0, tiim achaa baihgui tul "oldsongui" garna
+                parcelId: int.tryParse(state.pathParameters['id']!) ?? 0,
+              ),
+            ),
+          ],
+        ),
+      ],
+    ),
   ],
 );

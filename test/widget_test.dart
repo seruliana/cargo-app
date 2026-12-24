@@ -4,7 +4,7 @@ import 'package:cargo_app/data/local/app_database.dart';
 import 'package:cargo_app/screens/admin_home_screen.dart';
 import 'package:cargo_app/screens/login_screen.dart';
 import 'package:cargo_app/screens/user_home_screen.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -102,5 +102,63 @@ void main() {
     await fill(tester, 'Утас', '123');
     await submit(tester, 'Бүртгүүлэх');
     expect(find.text('Утас 8 оронтой, 6–9-өөр эхэлнэ'), findsOneWidget);
+  });
+
+  testWidgets('бүтэн урсгал: ачаа нэмэхээс олгох хүртэл', (tester) async {
+    tester.view.physicalSize = const Size(400, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await openApp(tester);
+    await register(tester);
+    expect(find.text('Ачаа алга'), findsOneWidget);
+    await tester.tap(find.byTooltip('Ачаа нэмэх'));
+    await tester.pumpAndSettle();
+    await fill(tester, 'Трак код', 'abcd1234');
+    await fill(tester, 'Барааны тайлбар', 'Ном');
+    await submit(tester, 'Нэмэх');
+    expect(find.text('ABCD1234'), findsOneWidget);
+    await tester.tap(find.byTooltip('Гарах'));
+    await tester.pumpAndSettle();
+
+    await fill(tester, 'Утас', AppConfig.adminPhone);
+    await fill(tester, 'Нууц үг', AppConfig.adminPassword);
+    await submit(tester, 'Нэвтрэх');
+    expect(find.text('Бат · 99112233'), findsOneWidget);
+    expect(find.text('Бүртгүүлсэн: 1'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), 'baihgui');
+    await tester.pumpAndSettle();
+    expect(find.text('Илэрц олдсонгүй'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), '9911');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('ABCD1234'));
+    await tester.pumpAndSettle();
+
+    Future<void> uragshluulah(String tuluv) async {
+      await submit(tester, '«$tuluv» болгох');
+      await tester.tap(find.text('Тийм'));
+      await tester.pumpAndSettle();
+    }
+
+    await uragshluulah('Агуулахад ирсэн');
+    // jingui bol teevert garahgui, aldaa haragdana
+    await uragshluulah('Тээвэрлэж байна');
+    expect(find.text('Эхлээд жинг бүртгэнэ үү'), findsOneWidget);
+    await tester.pumpAndSettle(const Duration(seconds: 5));
+
+    await fill(tester, 'Жин (кг)', '2');
+    await submit(tester, 'Жин бүртгэх');
+    expect(find.text('Үнэ: 6,200₮'), findsOneWidget);
+
+    await uragshluulah('Тээвэрлэж байна');
+    await uragshluulah('УБ-д ирсэн');
+    await uragshluulah('Олгосон');
+    expect(find.text('Ачааг олгосон'), findsOneWidget);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('Олгосон: 1'), findsOneWidget);
+    expect(find.text('6,200₮'), findsOneWidget);
   });
 }

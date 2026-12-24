@@ -44,6 +44,75 @@ class ParcelDao {
     return rows.map(Parcel.fromMap).toList();
   }
 
+  // hailt: track code esvel ezniih n utas, shuult: tuluv
+  // utguud ? -aar damjina, SQL text dotor shuud zalgahgui
+  Future<List<EzentelParcel>> search({
+    String hailt = '',
+    ParcelStatus? tuluv,
+  }) async {
+    final nuhtsul = <String>[];
+    final utguud = <Object>[];
+    if (hailt.isNotEmpty) {
+      nuhtsul.add(
+        r"(p.track_code LIKE ? ESCAPE '\' OR u.phone LIKE ? ESCAPE '\')",
+      );
+      final zagvar = '%${_likeText(hailt)}%';
+      utguud.addAll([zagvar, zagvar]);
+    }
+    if (tuluv != null) {
+      nuhtsul.add('p.status = ?');
+      utguud.add(tuluv.name);
+    }
+    final where = nuhtsul.isEmpty ? '' : 'WHERE ${nuhtsul.join(' AND ')}';
+    final rows = await _db.rawQuery(
+      '$_ezenteiSelect $where ORDER BY p.id DESC',
+      utguud,
+    );
+    return rows.map(EzentelParcel.fromMap).toList();
+  }
+
+  Future<EzentelParcel?> findWithOwner(int id) async {
+    final rows = await _db.rawQuery('$_ezenteiSelect WHERE p.id = ?', [id]);
+    return rows.isEmpty ? null : EzentelParcel.fromMap(rows.first);
+  }
+
+  static const _ezenteiSelect =
+      'SELECT p.*, u.name AS owner_name, u.phone AS owner_phone '
+      'FROM parcels p JOIN users u ON u.id = p.owner_id';
+
+  // LIKE deer %, _ n tusgai utgatai tul engiin temdegt bolgono
+  String _likeText(String s) =>
+      s.replaceAllMapped(RegExp(r'[\\%_]'), (m) => '\\${m[0]}');
+
+  // tuluv burt heden achaa baigaa, baihgui tuluv n 0
+  Future<Map<ParcelStatus, int>> countByStatus() async {
+    final rows = await _db.rawQuery(
+      'SELECT status, COUNT(*) AS too FROM parcels GROUP BY status',
+    );
+    final too = {for (final s in ParcelStatus.values) s: 0};
+    for (final row in rows) {
+      too[ParcelStatus.values.byName(row['status'] as String)] =
+          row['too'] as int;
+    }
+    return too;
+  }
+
+  // jin, une 2 hamt hadgalagdana
+  // tuluv n nuhtsultei: ene hoorond tuluv soligdson bol yu ch uurchlugduhgui
+  Future<bool> setWeight(
+    int id, {
+    required double jin,
+    required int une,
+  }) async {
+    final changed = await _db.update(
+      'parcels',
+      {'weight_kg': jin, 'price': une},
+      where: 'id = ? AND status = ?',
+      whereArgs: [id, ParcelStatus.warehouse.name],
+    );
+    return changed == 1;
+  }
+
   Future<List<StatusEntry>> history(int parcelId) async {
     final rows = await _db.query(
       'status_history',

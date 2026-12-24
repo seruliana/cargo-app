@@ -1,9 +1,9 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../core/validators.dart';
 import '../providers/auth_provider.dart';
-import 'widgets/auth_form.dart';
+import 'widgets/ilgeeh_form.dart';
 import 'widgets/cargo_app_bar.dart';
 
 // role songoh talbar baihgui, app-aas burtguulsen hun urgelj user
@@ -31,7 +31,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: CargoAppBar(garchig: 'Бүртгүүлэх'),
-      body: AuthForm(
+      body: IlgeehForm(
         submitLabel: 'Бүртгүүлэх',
         onSubmit: () => context.read<AuthProvider>().register(
           name: _ner.text,
