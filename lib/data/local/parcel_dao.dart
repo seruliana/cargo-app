@@ -97,6 +97,31 @@ class ParcelDao {
     return too;
   }
 
+  // tuluv n nuhtsultei: admin huleej avsnii daraa zasagdahgui
+  Future<bool> update(
+    int id, {
+    required String trackCode,
+    required String description,
+  }) async {
+    final changed = await _db.update(
+      'parcels',
+      {'track_code': trackCode, 'description': description},
+      where: 'id = ? AND status = ?',
+      whereArgs: [id, ParcelStatus.registered.name],
+    );
+    return changed == 1;
+  }
+
+  // tuuh n ON DELETE CASCADE-aar hamt ustana
+  Future<bool> delete(int id) async {
+    final changed = await _db.delete(
+      'parcels',
+      where: 'id = ? AND status = ?',
+      whereArgs: [id, ParcelStatus.registered.name],
+    );
+    return changed == 1;
+  }
+
   // jin, une 2 hamt hadgalagdana
   // tuluv n nuhtsultei: ene hoorond tuluv soligdson bol yu ch uurchlugduhgui
   Future<bool> setWeight(

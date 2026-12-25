@@ -161,4 +161,36 @@ void main() {
     expect(find.text('Олгосон: 1'), findsOneWidget);
     expect(find.text('6,200₮'), findsOneWidget);
   });
+
+  testWidgets('хэрэглэгч ачаагаа засаад устгана', (tester) async {
+    await openApp(tester);
+    await register(tester);
+    await tester.tap(find.byTooltip('Ачаа нэмэх'));
+    await tester.pumpAndSettle();
+    await fill(tester, 'Трак код', 'abcd1234');
+    await fill(tester, 'Барааны тайлбар', 'Ном');
+    await submit(tester, 'Нэмэх');
+    expect(find.text('0₮'), findsOneWidget);
+
+    await tester.tap(find.text('ABCD1234'));
+    await tester.pumpAndSettle();
+    expect(find.text('Төлөвийн түүх'), findsOneWidget);
+    await submit(tester, 'Засах');
+    await fill(tester, 'Барааны тайлбар', 'Дэвтэр');
+    await submit(tester, 'Хадгалах');
+    expect(find.text('Төлөвийн түүх'), findsOneWidget);
+    expect(find.text('Дэвтэр'), findsOneWidget);
+
+    Future<void> ustgah(String hariu) async {
+      await tester.tap(find.text('Устгах'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(hariu));
+      await tester.pumpAndSettle();
+    }
+
+    await ustgah('Үгүй');
+    expect(find.text('Дэвтэр'), findsOneWidget);
+    await ustgah('Тийм');
+    expect(find.text('Ачаа алга'), findsOneWidget);
+  });
 }

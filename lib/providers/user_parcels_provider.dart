@@ -20,4 +20,23 @@ class UserParcelsProvider extends AchaalagchProvider<List<Parcel>> {
     await _repository.add(_hen, trackCode: trackCode, description: tailbar);
     await achaalah();
   }
+
+  Future<void> zasah(
+    int id, {
+    required String trackCode,
+    required String tailbar,
+  }) async {
+    await _repository.update(
+      _hen,
+      id,
+      trackCode: trackCode,
+      description: tailbar,
+    );
+    await achaalah();
+  }
+
+  Future<void> ustgah(int id) async {
+    await _repository.delete(_hen, id);
+    await achaalah();
+  }
 }

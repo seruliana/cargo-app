@@ -81,6 +81,64 @@ void main() {
     ]);
   });
 
+  group('засах, устгах', () {
+    late AppUser bat, dorj, admin;
+    late int id;
+
+    setUp(() async {
+      bat = await registerBat();
+      dorj = await auth.register(
+        name: 'Дорж',
+        phone: '88001122',
+        password: 'secret1',
+      );
+      admin = await loginAdmin();
+      final p = await parcels.add(
+        bat,
+        trackCode: 'ABCD1234',
+        description: 'Ном',
+      );
+      id = p.id;
+      await parcels.add(dorj, trackCode: 'XYZ98765', description: 'Гутал');
+    });
+
+    Future<void> zasah(AppUser hen, String trackCode) =>
+        parcels.update(hen, id, trackCode: trackCode, description: 'Дэвтэр');
+
+    test('эзэн нь засна, өөрийн кодоо хэвээр үлдээж болно', () async {
+      await zasah(bat, 'abcd1234');
+      await zasah(bat, 'newcode99');
+      final p = (await parcels.myParcels(bat)).single;
+      expect(p.trackCode, 'NEWCODE99');
+      expect(p.description, 'Дэвтэр');
+    });
+
+    test('бусдын ачаа, давхар код, буруу код засагдахгүй', () async {
+      await expectLater(zasah(dorj, 'NEWCODE99'), throwsApp);
+      await expectLater(zasah(admin, 'NEWCODE99'), throwsApp);
+      await expectLater(zasah(bat, 'XYZ98765'), throwsApp);
+      await expectLater(zasah(bat, 'abc'), throwsApp);
+      expect((await parcels.myParcels(bat)).single.trackCode, 'ABCD1234');
+    });
+
+    test('эзэн нь устгахад түүх нь хамт устна', () async {
+      await expectLater(parcels.delete(dorj, id), throwsApp);
+      await expectLater(parcels.delete(admin, id), throwsApp);
+      await parcels.delete(bat, id);
+      expect(await parcels.myParcels(bat), isEmpty);
+      expect(await dao.history(id), isEmpty);
+    });
+
+    test('агуулахад ирсний дараа засах, устгах боломжгүй', () async {
+      await parcels.advance(admin, id);
+      await expectLater(zasah(bat, 'NEWCODE99'), throwsApp);
+      await expectLater(parcels.delete(bat, id), throwsApp);
+      // durem shalgasnii daraa tuluv soligdson ch SQL uuruu hamgaalna
+      expect(await dao.delete(id), isFalse);
+      expect((await parcels.myParcels(bat)).length, 1);
+    });
+  });
+
   group('админы үйлдэл', () {
     late AppUser bat, admin;
     late int id;

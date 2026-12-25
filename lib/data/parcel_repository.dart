@@ -21,22 +21,44 @@ class ParcelRepository {
     required String description,
   }) async {
     if (hen.isAdmin) throw const AppException('Админ ачаа нэмэхгүй');
-    final aldaa =
-        validateTrackCode(trackCode) ?? validateDescription(description);
-    if (aldaa != null) throw AppException(aldaa);
-    try {
-      final id = await _parcels.insert(
+    _talbarShalgah(trackCode, description);
+    final id = await _davhardalShalgah(
+      () => _parcels.insert(
         trackCode: normalizeTrackCode(trackCode),
         description: description.trim(),
         ownerId: hen.id,
-      );
-      return await _require(id);
-    } on DatabaseException catch (e) {
-      if (e.isUniqueConstraintError()) {
-        throw const AppException('Энэ трак код бүртгэлтэй байна');
-      }
-      rethrow;
-    }
+      ),
+    );
+    return _require(id);
+  }
+
+  // zuvhun ezen n, registered uyed
+  Future<Parcel> update(
+    AppUser hen,
+    int parcelId, {
+    required String trackCode,
+    required String description,
+  }) async {
+    final aldaa = zasahAldaa(hen, await _require(parcelId));
+    if (aldaa != null) throw AppException(aldaa);
+    _talbarShalgah(trackCode, description);
+    final changed = await _davhardalShalgah(
+      () => _parcels.update(
+        parcelId,
+        trackCode: normalizeTrackCode(trackCode),
+        description: description.trim(),
+      ),
+    );
+    if (!changed) throw const AppException('Төлөв аль хэдийн өөрчлөгдсөн');
+    return _require(parcelId);
+  }
+
+  // zuvhun ezen n, registered uyed
+  Future<void> delete(AppUser hen, int parcelId) async {
+    final aldaa = zasahAldaa(hen, await _require(parcelId));
+    if (aldaa != null) throw AppException(aldaa);
+    final changed = await _parcels.delete(parcelId);
+    if (!changed) throw const AppException('Төлөв аль хэдийн өөрчлөгдсөн');
   }
 
   Future<List<Parcel>> myParcels(AppUser hen) => _parcels.findByOwner(hen.id);
@@ -98,7 +120,23 @@ class ParcelRepository {
     return (achaa: achaa, tuuh: await _parcels.history(parcelId));
   }
 
-  // TODO: update, delete: zasahAldaa -> dao
+  void _talbarShalgah(String trackCode, String description) {
+    final aldaa =
+        validateTrackCode(trackCode) ?? validateDescription(description);
+    if (aldaa != null) throw AppException(aldaa);
+  }
+
+  // track code davhardval db-iin UNIQUE aldaag oilgomjtoi text bolgono
+  Future<T> _davhardalShalgah<T>(Future<T> Function() bichih) async {
+    try {
+      return await bichih();
+    } on DatabaseException catch (e) {
+      if (e.isUniqueConstraintError()) {
+        throw const AppException('Энэ трак код бүртгэлтэй байна');
+      }
+      rethrow;
+    }
+  }
 
   void _zuvhunAdmin(AppUser hen) {
     if (!hen.isAdmin) throw const AppException('Зөвхөн админ үзнэ');

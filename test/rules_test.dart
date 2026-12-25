@@ -47,6 +47,28 @@ void main() {
     });
   });
 
+  test('нийт төлбөрт олгосон, жинлээгүй ачаа орохгүй', () {
+    Parcel p(ParcelStatus status, int? une) => Parcel(
+      id: 1,
+      trackCode: 'ABCD1234',
+      description: 'Гутал',
+      ownerId: bat.id,
+      status: status,
+      price: une,
+      createdAt: DateTime(2026),
+    );
+    expect(niitTulbur([]), 0);
+    expect(
+      niitTulbur([
+        p(ParcelStatus.registered, null),
+        p(ParcelStatus.warehouse, 3000),
+        p(ParcelStatus.arrived, 6200),
+        p(ParcelStatus.delivered, 9000),
+      ]),
+      9200,
+    );
+  });
+
   group('validator', () {
     test('утас', () {
       expect(validatePhone('99112233'), isNull);

@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../core/app_exception.dart';
-import '../core/format.dart';
 import '../core/validators.dart';
 import '../data/parcel_repository.dart';
 import '../models/parcel.dart';
@@ -10,8 +9,10 @@ import '../models/parcel_status.dart';
 import '../providers/admin_parcel_provider.dart';
 import '../providers/admin_parcels_provider.dart';
 import '../providers/auth_provider.dart';
+import 'widgets/asuuh.dart';
 import 'widgets/cargo_app_bar.dart';
 import 'widgets/ilgeeh_form.dart';
+import 'widgets/parcel_medeelel.dart';
 import 'widgets/tuluvt_body.dart';
 import 'widgets/tuuh_jagsaalt.dart';
 
@@ -36,7 +37,10 @@ class AdminParcelScreen extends StatelessWidget {
           builder: (u) => ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              _Medeelel(achaa: u.achaa),
+              ParcelMedeelel(
+                parcel: u.achaa.parcel,
+                ezen: '${u.achaa.ezniiNer} · ${u.achaa.ezniiUtas}',
+              ),
               if (u.achaa.parcel.status == ParcelStatus.warehouse)
                 _JinForm(parcel: u.achaa.parcel),
               const SizedBox(height: 16),
@@ -49,39 +53,6 @@ class AdminParcelScreen extends StatelessWidget {
       ),
     ),
   );
-}
-
-class _Medeelel extends StatelessWidget {
-  const _Medeelel({required this.achaa});
-
-  final EzentelParcel achaa;
-
-  @override
-  Widget build(BuildContext context) {
-    final parcel = achaa.parcel;
-    final jin = parcel.weightKg;
-    final une = parcel.price;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 6,
-          children: [
-            Text(
-              parcel.trackCode,
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
-            Text(parcel.description),
-            Text('Эзэн: ${achaa.ezniiNer} · ${achaa.ezniiUtas}'),
-            Text('Төлөв: ${parcel.status.label}'),
-            Text('Жин: ${jin == null ? 'бүртгээгүй' : jinText(jin)}'),
-            Text('Үнэ: ${une == null ? 'бодогдоогүй' : tugrug(une)}'),
-          ],
-        ),
-      ),
-    );
-  }
 }
 
 // zuvhun warehouse tuluvt haragdana
@@ -140,33 +111,16 @@ class _UragshluulahTovch extends StatefulWidget {
 class _UragshluulahTovchState extends State<_UragshluulahTovch> {
   bool _ilgeejBaina = false;
 
-  // butsaah bolomjgui uildel tul ehleed asuuna
-  Future<bool> _asuuh(ParcelStatus daraagiin) async {
-    final hariu = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('«${daraagiin.label}» болгох уу?'),
-        content: const Text('Төлөвийг буцаах боломжгүй.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Үгүй'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Тийм'),
-          ),
-        ],
-      ),
-    );
-    return hariu ?? false;
-  }
-
   Future<void> _uragshluulah(ParcelStatus daraagiin) async {
     final provider = context.read<AdminParcelProvider>();
     final jagsaalt = context.read<AdminParcelsProvider>();
     final messenger = ScaffoldMessenger.of(context);
-    if (!await _asuuh(daraagiin) || !mounted) return;
+    final tiim = await asuuh(
+      context,
+      garchig: '«${daraagiin.label}» болгох уу?',
+      tailbar: 'Төлөвийг буцаах боломжгүй.',
+    );
+    if (!tiim || !mounted) return;
     setState(() => _ilgeejBaina = true);
     try {
       await provider.uragshluulah();

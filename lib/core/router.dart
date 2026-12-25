@@ -9,10 +9,12 @@ import '../providers/user_parcels_provider.dart';
 import '../screens/add_parcel_screen.dart';
 import '../screens/admin_home_screen.dart';
 import '../screens/admin_parcel_screen.dart';
+import '../screens/edit_parcel_screen.dart';
 import '../screens/login_screen.dart';
 import '../screens/register_screen.dart';
 import '../screens/splash_screen.dart';
 import '../screens/user_home_screen.dart';
+import '../screens/user_parcel_screen.dart';
 
 class Routes {
   Routes._();
@@ -24,6 +26,8 @@ class Routes {
   static const admin = '/admin';
   static const addParcel = '/user/add';
 
+  static String userParcel(int id) => '/user/parcels/$id';
+  static String editParcel(int id) => '/user/parcels/$id/edit';
   static String adminParcel(int id) => '/admin/parcels/$id';
 }
 
@@ -43,6 +47,9 @@ String? zamShalgah(
 // /admin bolon /admin/... taarna, /administrator taarahgui
 bool _dotorhZam(String zam, String undes) =>
     zam == undes || zam.startsWith('$undes/');
+
+// zam dahi id, too bish bol 0: tiim achaa baihgui tul "oldsongui" garna
+int _id(GoRouterState state) => int.tryParse(state.pathParameters['id']!) ?? 0;
 
 GoRouter createRouter(AuthProvider auth) => GoRouter(
   // login, logout bolohod redirect dahin ajillana
@@ -78,6 +85,16 @@ GoRouter createRouter(AuthProvider auth) => GoRouter(
           builder: (_, _) => const UserHomeScreen(),
           routes: [
             GoRoute(path: 'add', builder: (_, _) => const AddParcelScreen()),
+            GoRoute(
+              path: 'parcels/:id',
+              builder: (_, state) => UserParcelScreen(parcelId: _id(state)),
+              routes: [
+                GoRoute(
+                  path: 'edit',
+                  builder: (_, state) => EditParcelScreen(parcelId: _id(state)),
+                ),
+              ],
+            ),
           ],
         ),
       ],
@@ -97,10 +114,7 @@ GoRouter createRouter(AuthProvider auth) => GoRouter(
           routes: [
             GoRoute(
               path: 'parcels/:id',
-              builder: (_, state) => AdminParcelScreen(
-                // too bish id bol 0, tiim achaa baihgui tul "oldsongui" garna
-                parcelId: int.tryParse(state.pathParameters['id']!) ?? 0,
-              ),
+              builder: (_, state) => AdminParcelScreen(parcelId: _id(state)),
             ),
           ],
         ),
