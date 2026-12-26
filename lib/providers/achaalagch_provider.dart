@@ -27,16 +27,22 @@ abstract class AchaalagchProvider<T> extends ChangeNotifier {
     } catch (e) {
       aldaa = aldaaText(e);
     }
-    if (_haasan || dugaar != _dugaar) return;
+    if (dugaar != _dugaar) return;
     _ugugdul = shine;
     _aldaa = aldaa;
-    notifyListeners();
+    medegdeh();
+  }
+
+  // delgets haagdsanii daraa irsen hariug delgets ruu yavuulahgui
+  @protected
+  void medegdeh() {
+    if (!_haasan) notifyListeners();
   }
 
   // aldaanii daraa "Дахин оролдох" darahad
   Future<void> dahinOroldoh() {
     _aldaa = null;
-    notifyListeners();
+    medegdeh();
     return achaalah();
   }
 

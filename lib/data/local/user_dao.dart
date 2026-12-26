@@ -1,6 +1,7 @@
 import 'package:sqflite/sqflite.dart';
 
 import '../../models/app_user.dart';
+import '../cloud/cloud_store.dart';
 
 // users table-iin SQL
 class UserDao {
@@ -8,18 +9,36 @@ class UserDao {
 
   final Database _db;
 
-  Future<int> insert({
-    required String name,
-    required String phone,
-    required String passwordHash,
-    required UserRole role,
-  }) => _db.insert('users', {
-    'name': name,
-    'phone': phone,
-    'password_hash': passwordHash,
-    'role': role.name,
-    'created_at': DateTime.now().toIso8601String(),
-  });
+  // Firebase-ees irsen hereglegchiig hadgalna, baival shinechilne
+  // hash null bol huuchin hash heveer uldene
+  Future<int> save(CloudUser u, {String? passwordHash}) {
+    return _db.transaction((txn) async {
+      final utguud = {
+        'uid': u.uid,
+        'name': u.name,
+        'phone': u.phone,
+        'role': u.role.name,
+        'password_hash': ?passwordHash,
+      };
+      final rows = await txn.query(
+        'users',
+        columns: ['id'],
+        where: 'phone = ?',
+        whereArgs: [u.phone],
+      );
+      if (rows.isEmpty) {
+        return txn.insert('users', {
+          // hooson hash-aar nevtrehgui, busad hunii password-iig medehgui
+          'password_hash': '',
+          ...utguud,
+          'created_at': DateTime.now().toIso8601String(),
+        });
+      }
+      final id = rows.first['id'] as int;
+      await txn.update('users', utguud, where: 'id = ?', whereArgs: [id]);
+      return id;
+    });
+  }
 
   Future<AppUser?> findById(int id) async {
     final rows = await _db.query('users', where: 'id = ?', whereArgs: [id]);

@@ -2,6 +2,7 @@ import 'package:sqflite/sqflite.dart';
 
 import '../../models/parcel.dart';
 import '../../models/parcel_status.dart';
+import '../cloud/cloud_store.dart';
 
 // parcels, status_history table-iin SQL
 class ParcelDao {
@@ -26,6 +27,63 @@ class ParcelDao {
       });
       await _addHistory(txn, id, ParcelStatus.registered, now);
       return id;
+    });
+  }
+
+  // Firestore-iin jagsaaltaar SQLite-iin huulbariig shinechilne
+  // buten n neg transaction: dundaas n taslaval huuchin n heveer uldene
+  // ownerId null bol buh hunii achaa (admin)
+  Future<void> replaceAll(List<CloudParcel> achaanuud, {int? ownerId}) {
+    return _db.transaction((txn) async {
+      final ezen = {
+        for (final r in await txn.query('users', columns: ['id', 'uid']))
+          r['uid']: r['id'] as int,
+      };
+      final baigaa = {
+        for (final r in await txn.query(
+          'parcels',
+          columns: ['id', 'track_code'],
+          where: ownerId == null ? null : 'owner_id = ?',
+          whereArgs: ownerId == null ? null : [ownerId],
+        ))
+          r['track_code'] as String: r['id'] as int,
+      };
+      for (final a in achaanuud) {
+        final utguud = {
+          'track_code': a.trackCode,
+          'description': a.description,
+          'owner_id': ezen[a.ownerUid],
+          'status': a.status.name,
+          'weight_kg': a.weightKg,
+          'price': a.price,
+        };
+        // baigaa achaanii id heveer uldene, neelttei delgets evdrehgui
+        var id = baigaa.remove(a.trackCode);
+        if (id == null) {
+          id = await txn.insert('parcels', {
+            ...utguud,
+            'created_at': a.tuuh[ParcelStatus.registered]!.toIso8601String(),
+          });
+        } else {
+          await txn.update('parcels', utguud, where: 'id = ?', whereArgs: [id]);
+          await txn.delete(
+            'status_history',
+            where: 'parcel_id = ?',
+            whereArgs: [id],
+          );
+        }
+        // tuluviin daraallaar, map-iin daraalald naidahgui
+        for (final s in ParcelStatus.values) {
+          final at = a.tuuh[s];
+          if (at != null) {
+            await _addHistory(txn, id, s, at.toIso8601String());
+          }
+        }
+      }
+      // Firestore-d baihgui bolson achaanuud
+      for (final id in baigaa.values) {
+        await txn.delete('parcels', where: 'id = ?', whereArgs: [id]);
+      }
     });
   }
 

@@ -7,13 +7,34 @@ import '../core/validators.dart';
 import '../models/app_user.dart';
 import '../models/parcel.dart';
 import '../models/parcel_status.dart';
+import 'cloud/cloud_store.dart';
 import 'local/parcel_dao.dart';
+import 'local/user_dao.dart';
 
-// durem shalgaad dao duudna, hen = uildel hiij bui hun
+// durem shalgaad ehleed Firestore, daraa n SQLite-d bichne
+// Firestore tatgalzval SQLite uurchlugduhgui, 2 tal zurchihgui
+// hen = uildel hiij bui hun
 class ParcelRepository {
-  ParcelRepository(this._parcels);
+  ParcelRepository(this._parcels, this._users, this._cloud);
 
   final ParcelDao _parcels;
+  final UserDao _users;
+  final CloudStore _cloud;
+
+  // Firestore -> SQLite. delgetsuud urgelj SQLite-aas unshina
+  Future<void> sync(AppUser hen) async {
+    if (hen.isAdmin) {
+      for (final u in await _cloud.users()) {
+        await _users.save(u);
+      }
+      await _parcels.replaceAll(await _cloud.parcels());
+    } else {
+      final uid = hen.uid;
+      if (uid == null) return;
+      final achaanuud = await _cloud.parcels(ownerUid: uid);
+      await _parcels.replaceAll(achaanuud, ownerId: hen.id);
+    }
+  }
 
   Future<Parcel> add(
     AppUser hen, {
@@ -22,10 +43,13 @@ class ParcelRepository {
   }) async {
     if (hen.isAdmin) throw const AppException('Админ ачаа нэмэхгүй');
     _talbarShalgah(trackCode, description);
+    final code = normalizeTrackCode(trackCode);
+    final tailbar = description.trim();
+    await _cloud.add(trackCode: code, description: tailbar);
     final id = await _davhardalShalgah(
       () => _parcels.insert(
-        trackCode: normalizeTrackCode(trackCode),
-        description: description.trim(),
+        trackCode: code,
+        description: tailbar,
         ownerId: hen.id,
       ),
     );
@@ -39,15 +63,19 @@ class ParcelRepository {
     required String trackCode,
     required String description,
   }) async {
-    final aldaa = zasahAldaa(hen, await _require(parcelId));
+    final parcel = await _require(parcelId);
+    final aldaa = zasahAldaa(hen, parcel);
     if (aldaa != null) throw AppException(aldaa);
     _talbarShalgah(trackCode, description);
+    final code = normalizeTrackCode(trackCode);
+    final tailbar = description.trim();
+    await _cloud.update(
+      parcel.trackCode,
+      shineTrackCode: code,
+      description: tailbar,
+    );
     final changed = await _davhardalShalgah(
-      () => _parcels.update(
-        parcelId,
-        trackCode: normalizeTrackCode(trackCode),
-        description: description.trim(),
-      ),
+      () => _parcels.update(parcelId, trackCode: code, description: tailbar),
     );
     if (!changed) throw const AppException('Төлөв аль хэдийн өөрчлөгдсөн');
     return _require(parcelId);
@@ -55,8 +83,10 @@ class ParcelRepository {
 
   // zuvhun ezen n, registered uyed
   Future<void> delete(AppUser hen, int parcelId) async {
-    final aldaa = zasahAldaa(hen, await _require(parcelId));
+    final parcel = await _require(parcelId);
+    final aldaa = zasahAldaa(hen, parcel);
     if (aldaa != null) throw AppException(aldaa);
+    await _cloud.delete(parcel.trackCode);
     final changed = await _parcels.delete(parcelId);
     if (!changed) throw const AppException('Төлөв аль хэдийн өөрчлөгдсөн');
   }
@@ -68,6 +98,7 @@ class ParcelRepository {
     final parcel = await _require(parcelId);
     final aldaa = tuluvAldaa(hen, parcel);
     if (aldaa != null) throw AppException(aldaa);
+    await _cloud.changeStatus(parcel.trackCode, parcel.status.next!);
     final changed = await _parcels.changeStatus(
       parcelId,
       parcel.status,
@@ -83,11 +114,9 @@ class ParcelRepository {
     final aldaa = jinAldaa(hen, parcel) ?? validateWeight(jinText);
     if (aldaa != null) throw AppException(aldaa);
     final jin = parseWeight(jinText)!;
-    final changed = await _parcels.setWeight(
-      parcelId,
-      jin: jin,
-      une: uneBodoh(jin),
-    );
+    final une = uneBodoh(jin);
+    await _cloud.setWeight(parcel.trackCode, jin: jin, une: une);
+    final changed = await _parcels.setWeight(parcelId, jin: jin, une: une);
     if (!changed) throw const AppException('Төлөв аль хэдийн өөрчлөгдсөн');
     return _require(parcelId);
   }

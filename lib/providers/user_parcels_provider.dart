@@ -1,23 +1,18 @@
-import '../data/parcel_repository.dart';
-import '../models/app_user.dart';
 import '../models/parcel.dart';
-import 'achaalagch_provider.dart';
+import 'jagsaalt_provider.dart';
 
 // user nuur: zuvhun uuriin achaa
-class UserParcelsProvider extends AchaalagchProvider<List<Parcel>> {
-  UserParcelsProvider(this._repository, this._hen);
-
-  final ParcelRepository _repository;
-  final AppUser _hen;
+class UserParcelsProvider extends JagsaaltProvider<List<Parcel>> {
+  UserParcelsProvider(super.repository, super.hen);
 
   @override
-  Future<List<Parcel>> unshih() => _repository.myParcels(_hen);
+  Future<List<Parcel>> unshih() => repository.myParcels(hen);
 
   Future<void> nemeh({
     required String trackCode,
     required String tailbar,
   }) async {
-    await _repository.add(_hen, trackCode: trackCode, description: tailbar);
+    await repository.add(hen, trackCode: trackCode, description: tailbar);
     await achaalah();
   }
 
@@ -26,8 +21,8 @@ class UserParcelsProvider extends AchaalagchProvider<List<Parcel>> {
     required String trackCode,
     required String tailbar,
   }) async {
-    await _repository.update(
-      _hen,
+    await repository.update(
+      hen,
       id,
       trackCode: trackCode,
       description: tailbar,
@@ -36,7 +31,7 @@ class UserParcelsProvider extends AchaalagchProvider<List<Parcel>> {
   }
 
   Future<void> ustgah(int id) async {
-    await _repository.delete(_hen, id);
+    await repository.delete(hen, id);
     await achaalah();
   }
 }

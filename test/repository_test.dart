@@ -11,11 +11,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import 'fake_cloud.dart';
+
 void main() {
   late Database db;
   late AuthRepository auth;
   late ParcelDao dao;
   late ParcelRepository parcels;
+  late FakeCloud cloud;
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
@@ -23,9 +26,14 @@ void main() {
       factory: databaseFactoryFfi,
       path: inMemoryDatabasePath,
     );
-    auth = AuthRepository(UserDao(db), await SharedPreferences.getInstance());
+    cloud = FakeCloud();
+    auth = AuthRepository(
+      UserDao(db),
+      await SharedPreferences.getInstance(),
+      cloud,
+    );
     dao = ParcelDao(db);
-    parcels = ParcelRepository(dao);
+    parcels = ParcelRepository(dao, UserDao(db), cloud);
   });
 
   tearDown(() => db.close());
@@ -220,6 +228,71 @@ void main() {
       await expectLater(parcels.countByStatus(bat), throwsApp);
       await expectLater(parcels.detail(dorj, id), throwsApp);
       expect((await parcels.detail(bat, id)).tuuh.length, 1);
+    });
+  });
+
+  group('Firestore ба SQLite', () {
+    late AppUser bat;
+
+    setUp(() async {
+      bat = await registerBat();
+      await parcels.add(bat, trackCode: 'ABCD1234', description: 'Ном');
+    });
+
+    test('интернэтгүй үед бичихгүй, хоёр тал ижил үлдэнэ', () async {
+      cloud.offline = true;
+      final id = (await parcels.myParcels(bat)).single.id;
+      await expectLater(
+        parcels.add(bat, trackCode: 'NEWCODE99', description: 'Ном'),
+        throwsApp,
+      );
+      await expectLater(parcels.delete(bat, id), throwsApp);
+      await expectLater(parcels.sync(bat), throwsApp);
+      expect((await parcels.myParcels(bat)).single.trackCode, 'ABCD1234');
+      expect(cloud.achaanuud.keys, ['ABCD1234']);
+    });
+
+    test('өөр утсанд хийсэн өөрчлөлт sync-ээр ирнэ', () async {
+      final id = (await parcels.myParcels(bat)).single.id;
+      // ene utsiig toirch, uur utasnaas uurchilsun met
+      await cloud.changeStatus('ABCD1234', ParcelStatus.warehouse);
+      await cloud.setWeight('ABCD1234', jin: 2, une: 6200);
+      await cloud.add(trackCode: 'NEWCODE99', description: 'Гутал');
+      await parcels.sync(bat);
+
+      final p = (await parcels.myParcels(bat)).last;
+      expect(p.id, id, reason: 'id хэвээр');
+      expect(p.status, ParcelStatus.warehouse);
+      expect(p.price, 6200);
+      expect((await dao.history(id)).map((e) => e.status).toList(), [
+        ParcelStatus.registered,
+        ParcelStatus.warehouse,
+      ]);
+      expect((await parcels.myParcels(bat)).length, 2);
+
+      await cloud.delete('NEWCODE99');
+      await parcels.sync(bat);
+      expect((await parcels.myParcels(bat)).single.id, id);
+    });
+
+    test('шинэ утсанд админ бүх ачаа, эзнийг нь татна', () async {
+      // SQLite-iig hooson bolgovol shine utastai adil
+      await db.delete('parcels');
+      await db.delete('users', where: "role = 'user'");
+      final admin = await loginAdmin();
+      expect(await parcels.search(admin), isEmpty);
+      await parcels.sync(admin);
+      final e = (await parcels.search(admin)).single;
+      expect(e.ezniiNer, 'Бат');
+      expect(e.ezniiUtas, '99112233');
+    });
+
+    test('интернэтгүй үед өмнө нэвтэрсэн хүн hash-аар нэвтэрнэ', () async {
+      await auth.logout();
+      cloud.offline = true;
+      await expectLater(auth.login('99112233', 'buruu12'), throwsApp);
+      await expectLater(auth.login('88001122', 'secret1'), throwsApp);
+      expect((await auth.login('99112233', 'secret1')).id, bat.id);
     });
   });
 }

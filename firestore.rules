@@ -1,0 +1,127 @@
+rules_version = '2';
+
+// app-iin durmuudiig server tald dahin shalgana
+// app-iig uurchilj, shuud Firestore ruu bichsen ch end barigdana
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- niitleg ----------
+
+    function nevtersen() {
+      return request.auth != null;
+    }
+
+    function role() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
+    }
+
+    function admin() {
+      return nevtersen() && role() == 'admin';
+    }
+
+    function user() {
+      return nevtersen() && role() == 'user';
+    }
+
+    // zuvhun ene talbaruud uurchlugdsun eseh
+    function zuvhunEdgeer(talbaruud) {
+      return request.resource.data.diff(resource.data).affectedKeys()
+        .hasOnly(talbaruud);
+    }
+
+    // ---------- hereglegch ----------
+
+    match /users/{uid} {
+      allow read: if nevtersen() && (request.auth.uid == uid || admin());
+
+      // burtguuleh: zuvhun uuriinhuu, role n urgelj 'user'
+      // admin-iig zuvhun Firebase console-oos uusgene
+      allow create: if nevtersen()
+        && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['name', 'phone', 'role'])
+        && request.resource.data.role == 'user'
+        && request.resource.data.name is string
+        && request.resource.data.name.size() >= 2
+        && request.resource.data.phone.matches('^[6-9][0-9]{7}$')
+        && request.auth.token.email
+          == request.resource.data.phone + '@cargo.example.com';
+
+      // role-oo uuruu solihgui
+      allow update, delete: if false;
+    }
+
+    // ---------- achaa ----------
+    // document id = track code, tiim bolohoor davhardah bolomjgui
+
+    match /parcels/{trackCode} {
+      function ezen() {
+        return nevtersen() && resource.data.ownerUid == request.auth.uid;
+      }
+
+      function tailbarZuv() {
+        return request.resource.data.description is string
+          && request.resource.data.description.size() > 0;
+      }
+
+      // jin * tarif, buhel tugrug, min 3000 (tarif: app_config.dart-tai ijil)
+      function une(jin) {
+        return math.round(jin * 3100) > 3000 ? math.round(jin * 3100) : 3000;
+      }
+
+      function daraagiin(tuluv) {
+        return {
+          'registered': 'warehouse',
+          'warehouse': 'inTransit',
+          'inTransit': 'arrived',
+          'arrived': 'delivered'
+        }.get(tuluv, '');
+      }
+
+      // admin: jin zuvhun warehouse uyed, une n zuv bodogdson baih
+      function jinBurtgeh() {
+        let shine = request.resource.data;
+        return zuvhunEdgeer(['weightKg', 'price'])
+          && resource.data.status == 'warehouse'
+          && shine.weightKg is number
+          && shine.weightKg > 0
+          && shine.weightKg <= 1000
+          && shine.price == une(shine.weightKg);
+      }
+
+      // admin: neg alham uragsh, tuuhend ognootoi n hamt bichigdene
+      function uragshluulah() {
+        let shine = request.resource.data;
+        return zuvhunEdgeer(['status', 'history'])
+          && shine.status == daraagiin(resource.data.status)
+          && (shine.status != 'inTransit' || resource.data.weightKg != null)
+          && shine.history.diff(resource.data.history).affectedKeys()
+            == [shine.status].toSet()
+          && shine.history[shine.status] == request.time;
+      }
+
+      allow read: if ezen() || admin();
+
+      allow create: if user()
+        && trackCode.matches('^[A-Z0-9]{8,20}$')
+        && request.resource.data.keys().hasOnly(
+          ['ownerUid', 'description', 'status', 'weightKg', 'price', 'history'])
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.status == 'registered'
+        && request.resource.data.weightKg == null
+        && request.resource.data.price == null
+        && request.resource.data.history.keys().hasOnly(['registered'])
+        && request.resource.data.history.registered is timestamp
+        && request.resource.data.history.registered <= request.time
+        && tailbarZuv();
+
+      allow update: if (ezen()
+          && resource.data.status == 'registered'
+          && zuvhunEdgeer(['description'])
+          && tailbarZuv())
+        || (admin() && (jinBurtgeh() || uragshluulah()));
+
+      // track code zasah = huuchniig ustgaad shineer uusgeh
+      allow delete: if ezen() && resource.data.status == 'registered';
+    }
+  }
+}

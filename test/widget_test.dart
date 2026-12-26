@@ -10,12 +10,16 @@ import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import 'fake_cloud.dart';
+
 void main() {
   late Database db;
   late SharedPreferences prefs;
+  late FakeCloud cloud;
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
+    cloud = FakeCloud();
     prefs = await SharedPreferences.getInstance();
     // NoIsolate: testWidgets-iin huurmag tsag dotor db hariu ugnu
     db = await openAppDatabase(
@@ -29,7 +33,7 @@ void main() {
   Future<void> openApp(WidgetTester tester) async {
     // key uur bolohoor app shineer neegdsentei adil
     await tester.pumpWidget(
-      CargoApp(key: UniqueKey(), database: db, prefs: prefs),
+      CargoApp(key: UniqueKey(), database: db, prefs: prefs, cloud: cloud),
     );
     await tester.pumpAndSettle();
   }
@@ -192,5 +196,21 @@ void main() {
     expect(find.text('Дэвтэр'), findsOneWidget);
     await ustgah('Тийм');
     expect(find.text('Ачаа алга'), findsOneWidget);
+  });
+
+  testWidgets('интернэтгүй үед хадгалсан ачаа, сануулга харагдана', (
+    tester,
+  ) async {
+    await openApp(tester);
+    await register(tester);
+    await cloud.add(trackCode: 'ABCD1234', description: 'Ном');
+    await tester.tap(find.byTooltip('Шинэчлэх'));
+    await tester.pumpAndSettle();
+    expect(find.text('ABCD1234'), findsOneWidget);
+
+    cloud.offline = true;
+    await openApp(tester);
+    expect(find.text('ABCD1234'), findsOneWidget);
+    expect(find.textContaining('Интернэт холболтоо'), findsOneWidget);
   });
 }

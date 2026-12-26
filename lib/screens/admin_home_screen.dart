@@ -8,6 +8,7 @@ import '../providers/admin_parcels_provider.dart';
 import 'widgets/cargo_app_bar.dart';
 import 'widgets/logout_button.dart';
 import 'widgets/parcel_card.dart';
+import 'widgets/sync_tuluv.dart';
 import 'widgets/tuluvt_body.dart';
 
 // buh achaa: hailt, tuluvuur shuuh, tuluv burii too
@@ -18,12 +19,16 @@ class AdminHomeScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final provider = context.watch<AdminParcelsProvider>();
     return Scaffold(
-      appBar: const CargoAppBar(
+      appBar: CargoAppBar(
         garchig: 'Админ: бүх ачаа',
-        actions: [LogoutButton()],
+        actions: [
+          ShinechlehTovch(provider: provider),
+          const LogoutButton(),
+        ],
       ),
       body: Column(
         children: [
+          SyncAnhaaruulga(provider: provider),
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
             child: TextField(

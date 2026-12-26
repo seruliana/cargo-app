@@ -1,8 +1,6 @@
-import '../data/parcel_repository.dart';
-import '../models/app_user.dart';
 import '../models/parcel.dart';
 import '../models/parcel_status.dart';
-import 'achaalagch_provider.dart';
+import 'jagsaalt_provider.dart';
 
 typedef AdminJagsaalt = ({
   List<EzentelParcel> achaanuud,
@@ -10,11 +8,8 @@ typedef AdminJagsaalt = ({
 });
 
 // admin nuur: jagsaalt, hailt, shuult, tuluv burii too
-class AdminParcelsProvider extends AchaalagchProvider<AdminJagsaalt> {
-  AdminParcelsProvider(this._repository, this._hen);
-
-  final ParcelRepository _repository;
-  final AppUser _hen;
+class AdminParcelsProvider extends JagsaaltProvider<AdminJagsaalt> {
+  AdminParcelsProvider(super.repository, super.hen);
 
   String _hailt = '';
   ParcelStatus? _tuluv;
@@ -25,9 +20,9 @@ class AdminParcelsProvider extends AchaalagchProvider<AdminJagsaalt> {
 
   @override
   Future<AdminJagsaalt> unshih() async => (
-    achaanuud: await _repository.search(_hen, hailt: _hailt, tuluv: _tuluv),
+    achaanuud: await repository.search(hen, hailt: _hailt, tuluv: _tuluv),
     // too n hailt, shuultees hamaarahgui, niit achaanii too
-    too: await _repository.countByStatus(_hen),
+    too: await repository.countByStatus(hen),
   );
 
   Future<void> haih(String text) {
@@ -37,7 +32,7 @@ class AdminParcelsProvider extends AchaalagchProvider<AdminJagsaalt> {
 
   Future<void> shuuh(ParcelStatus? tuluv) {
     _tuluv = tuluv;
-    notifyListeners();
+    medegdeh();
     return achaalah();
   }
 }

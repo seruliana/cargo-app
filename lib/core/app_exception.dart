@@ -10,6 +10,11 @@ class AppException implements Exception {
   String toString() => message;
 }
 
+// server ruu hurch chadaagui, SQLite dahi huulbariig haruulj bolno
+class OfflineException extends AppException {
+  const OfflineException() : super('Интернэт холболтоо шалгана уу');
+}
+
 // AppException bol uuriin text, busad aldaag user-t delgerenguigeer haruulahgui
 String aldaaText(Object e) {
   if (e is AppException) return e.message;
