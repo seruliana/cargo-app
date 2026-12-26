@@ -21,6 +21,16 @@ flutter test
 
 Оюутны код 23b1num1396, сүүлийн цифр 6 → 2500 + 100 × 6 = **3100₮/кг**. Хамгийн бага үнэ 3000₮.
 
+## Дэлгэцийн зураг
+
+| Миний ачаа, нийт төлбөр | Ачаа нэмэх | Дэлгэрэнгүй: засах, устгах |
+|---|---|---|
+| <img src="screenshots/user%20home.png" width="220"> | <img src="screenshots/user%20nemeh.png" width="220"> | <img src="screenshots/user%20achaa%20zasah.png" width="220"> |
+
+| Админ: хайлт, шүүлт, тоо | Админ: төлөвийн түүх |
+|---|---|
+| <img src="screenshots/admin%20home.png" width="220"> | <img src="screenshots/admin%20track.png" width="220"> |
+
 ## Хавтасны бүтэц
 
 ```
@@ -64,4 +74,4 @@ test/
 
 ## Хийж амжаагүй зүйл
 
-- [ ] Дэлгэцийн 4–6 зураг, release APK, видео
+- [ ] Release APK, видео
