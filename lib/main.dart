@@ -13,8 +13,8 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp(options: firebaseOptions);
   final firestore = FirebaseFirestore.instance;
-  // offline huulbariig SQLite hariutsna, Firestore-iin uuriin cache hereggui
-  firestore.settings = const Settings(persistenceEnabled: false);
+  // internetgui uyed bichsen zuiliig utsandaa hadgalaad, holbogdmogts ilgeene
+  firestore.settings = const Settings(persistenceEnabled: true);
   final database = await openAppDatabase();
   final prefs = await SharedPreferences.getInstance();
   runApp(

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cargo_app/core/app_config.dart';
 import 'package:cargo_app/core/app_exception.dart';
 import 'package:cargo_app/data/cloud/cloud_store.dart';
@@ -18,10 +20,50 @@ class FakeCloud implements CloudStore {
     ),
   };
   final achaanuud = <String, CloudParcel>{};
-  String? _uid;
+  // Firebase deer nevtersen hun
+  String? uid;
 
-  // true bol internet tasarsan met
-  bool offline = false;
+  // true bol internet tasarsan met. achaanii bichilt Firestore shig
+  // utsandaa shuud orno
+  bool get offline => _offline;
+  bool _offline = false;
+  set offline(bool utga) {
+    _offline = utga;
+    _medegdeh();
+  }
+
+  final _uurchlult = StreamController<void>.broadcast();
+  final _tatgalzsan = StreamController<String>.broadcast();
+  void _medegdeh() => _uurchlult.add(null);
+
+  @override
+  Stream<String> get tatgalzsan => _tatgalzsan.stream;
+
+  // daraalald baisan shine achaag server tatgalzsan met
+  void tatgalzah(String trackCode) {
+    achaanuud.remove(trackCode);
+    _tatgalzsan.add('$trackCode: Энэ трак код бүртгэлтэй байна');
+    _medegdeh();
+  }
+
+  @override
+  void nevtersenShalgah() {
+    if (uid == null) throw const AppException('Дахин нэвтэрнэ үү');
+  }
+
+  @override
+  Stream<CloudZurag> sonsoh({String? ownerUid}) => Stream.multi((c) {
+    void ilgeeh() =>
+        c.add((achaanuud: _shuuh(ownerUid), internetgui: _offline));
+    ilgeeh();
+    final sub = _uurchlult.stream.listen((_) => ilgeeh());
+    c.onCancel = sub.cancel;
+  });
+
+  List<CloudParcel> _shuuh(String? ownerUid) => [
+    for (final p in achaanuud.values)
+      if (ownerUid == null || p.ownerUid == ownerUid) p,
+  ];
 
   void _holbolt() {
     if (offline) throw const OfflineException();
@@ -44,7 +86,7 @@ class FakeCloud implements CloudStore {
       role: UserRole.user,
     );
     _users[phone] = (user: user, password: password);
-    _uid = user.uid;
+    uid = user.uid;
     return user;
   }
 
@@ -55,12 +97,12 @@ class FakeCloud implements CloudStore {
     if (u == null || u.password != password) {
       throw const AppException('Утас эсвэл нууц үг буруу');
     }
-    _uid = u.user.uid;
+    uid = u.user.uid;
     return u.user;
   }
 
   @override
-  Future<void> logout() async => _uid = null;
+  Future<void> logout() async => uid = null;
 
   @override
   Future<List<CloudUser>> users() async {
@@ -69,32 +111,27 @@ class FakeCloud implements CloudStore {
   }
 
   @override
-  Future<List<CloudParcel>> parcels({String? ownerUid}) async {
-    _holbolt();
-    return [
-      for (final p in achaanuud.values)
-        if (ownerUid == null || p.ownerUid == ownerUid) p,
-    ];
-  }
+  Future<List<CloudParcel>> parcels({String? ownerUid}) async =>
+      _shuuh(ownerUid);
 
   @override
   Future<void> add({
     required String trackCode,
     required String description,
   }) async {
-    _holbolt();
     if (achaanuud.containsKey(trackCode)) {
       throw const AppException('Энэ трак код бүртгэлтэй байна');
     }
     achaanuud[trackCode] = (
       trackCode: trackCode,
-      ownerUid: _uid!,
+      ownerUid: uid!,
       description: description,
       status: ParcelStatus.registered,
       weightKg: null,
       price: null,
       tuuh: {ParcelStatus.registered: DateTime.now()},
     );
+    _medegdeh();
   }
 
   @override
@@ -103,7 +140,6 @@ class FakeCloud implements CloudStore {
     required String shineTrackCode,
     required String description,
   }) async {
-    _holbolt();
     if (trackCode != shineTrackCode && achaanuud.containsKey(shineTrackCode)) {
       throw const AppException('Энэ трак код бүртгэлтэй байна');
     }
@@ -113,12 +149,13 @@ class FakeCloud implements CloudStore {
       trackCode: shineTrackCode,
       description: description,
     );
+    _medegdeh();
   }
 
   @override
   Future<void> delete(String trackCode) async {
-    _holbolt();
     achaanuud.remove(trackCode);
+    _medegdeh();
   }
 
   @override
@@ -127,18 +164,18 @@ class FakeCloud implements CloudStore {
     required double jin,
     required int une,
   }) async {
-    _holbolt();
     achaanuud[trackCode] = _huulah(
       achaanuud[trackCode]!,
       weightKg: jin,
       price: une,
     );
+    _medegdeh();
   }
 
   @override
   Future<void> changeStatus(String trackCode, ParcelStatus to) async {
-    _holbolt();
     achaanuud[trackCode] = _huulah(achaanuud[trackCode]!, status: to);
+    _medegdeh();
   }
 
   CloudParcel _huulah(

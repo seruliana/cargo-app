@@ -60,6 +60,7 @@ class _CargoAppState extends State<CargoApp> {
             UserDao(widget.database),
             widget.cloud,
           ),
+          dispose: (_, repository) => repository.haah(),
         ),
       ],
       child: MaterialApp.router(

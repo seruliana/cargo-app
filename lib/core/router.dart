@@ -76,7 +76,7 @@ GoRouter createRouter(AuthProvider auth) => GoRouter(
         create: (context) => UserParcelsProvider(
           context.read<ParcelRepository>(),
           context.read<AuthProvider>().hereglegch!,
-        )..shinechleh(),
+        )..holboh(),
         child: child,
       ),
       routes: [
@@ -104,7 +104,7 @@ GoRouter createRouter(AuthProvider auth) => GoRouter(
         create: (context) => AdminParcelsProvider(
           context.read<ParcelRepository>(),
           context.read<AuthProvider>().hereglegch!,
-        )..shinechleh(),
+        )..holboh(),
         child: child,
       ),
       routes: [

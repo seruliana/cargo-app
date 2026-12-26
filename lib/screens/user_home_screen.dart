@@ -23,10 +23,7 @@ class UserHomeScreen extends StatelessWidget {
     return Scaffold(
       appBar: CargoAppBar(
         garchig: 'Миний ачаа',
-        actions: [
-          ShinechlehTovch(provider: provider),
-          const LogoutButton(),
-        ],
+        actions: const [LogoutButton()],
       ),
       floatingActionButton: FloatingActionButton(
         tooltip: 'Ачаа нэмэх',

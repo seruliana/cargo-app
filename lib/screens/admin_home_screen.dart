@@ -21,10 +21,7 @@ class AdminHomeScreen extends StatelessWidget {
     return Scaffold(
       appBar: CargoAppBar(
         garchig: 'Админ: бүх ачаа',
-        actions: [
-          ShinechlehTovch(provider: provider),
-          const LogoutButton(),
-        ],
+        actions: const [LogoutButton()],
       ),
       body: Column(
         children: [

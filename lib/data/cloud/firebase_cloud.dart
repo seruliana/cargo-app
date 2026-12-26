@@ -17,6 +17,7 @@ class FirebaseCloud implements CloudStore {
   final FirebaseFirestore _db;
 
   static const _hugatsaa = Duration(seconds: 10);
+  static const _hariuHuleeh = Duration(seconds: 3);
 
   // Firebase Auth utas + nuuts ugeer nevtruuldeggui
   // tul utsiig email helbert oruulna. firestore.rules-tei ijil baih yostoi
@@ -73,25 +74,42 @@ class FirebaseCloud implements CloudStore {
 
   @override
   Future<List<CloudUser>> users() => _barih(() async {
-    _uid;
-    final snap = await _users.get(_serverees);
+    final snap = await _users.get();
     return [for (final d in snap.docs) _userFrom(d.id, d.data())];
   });
 
+  // includeMetadataChanges: internet tasrah, holbogdohod ch zurag irne
   @override
-  Future<List<CloudParcel>> parcels({String? ownerUid}) => _barih(() async {
-    _uid;
-    final query = ownerUid == null
-        ? _parcels
-        : _parcels.where('ownerUid', isEqualTo: ownerUid);
-    final snap = await query.get(_serverees);
-    return [for (final d in snap.docs) _parcelFrom(d.id, d.data())];
-  });
+  Stream<CloudZurag> sonsoh({String? ownerUid}) {
+    if (_auth.currentUser == null) return Stream.error(_sessionAldaa);
+    return _achaanuud(ownerUid)
+        .snapshots(includeMetadataChanges: true)
+        .map(
+          (snap) => (
+            achaanuud: _parcelsFrom(snap),
+            internetgui: snap.metadata.isFromCache,
+          ),
+        )
+        .handleError(
+          (Object e) => throw _oilgomjtoi(e as FirebaseException),
+          test: (e) => e is FirebaseException,
+        );
+  }
+
+  @override
+  Future<List<CloudParcel>> parcels({String? ownerUid}) => _barih(
+    () async => _parcelsFrom(await _achaanuud(ownerUid).get(_cachees)),
+  );
+
+  Query<Map<String, dynamic>> _achaanuud(String? ownerUid) => ownerUid == null
+      ? _parcels
+      : _parcels.where('ownerUid', isEqualTo: ownerUid);
 
   @override
   Future<void> add({required String trackCode, required String description}) =>
       _bichih(
-        (tx) async => tx.set(_parcels.doc(trackCode), {
+        trackCode,
+        () => _parcels.doc(trackCode).set({
           'ownerUid': _uid,
           'description': description,
           'status': ParcelStatus.registered.name,
@@ -102,7 +120,7 @@ class FirebaseCloud implements CloudStore {
           },
         }),
         // id n track code: baigaa code deer dahin uusgehiig rules horiglono
-        horiglovol: 'Энэ трак код бүртгэлтэй байна',
+        horiglovol: _davhardsan,
       );
 
   @override
@@ -113,25 +131,35 @@ class FirebaseCloud implements CloudStore {
   }) {
     if (trackCode == shineTrackCode) {
       return _bichih(
-        (tx) async =>
-            tx.update(_parcels.doc(trackCode), {'description': description}),
+        trackCode,
+        () => _parcels.doc(trackCode).update({'description': description}),
       );
     }
     // document-iin id solih bolomjgui tul huuchniig ustgaad shineer uusgene
-    return _bichih((tx) async {
-      final huuchin = await tx.get(_parcels.doc(trackCode));
-      if (!huuchin.exists) throw const AppException('Ачаа олдсонгүй');
-      tx.delete(huuchin.reference);
-      tx.set(_parcels.doc(shineTrackCode), {
-        ...huuchin.data()!,
-        'description': description,
-      });
-    }, horiglovol: 'Энэ трак код бүртгэлтэй эсвэл ачааны төлөв өөрчлөгдсөн');
+    // batch: 2uulaa hamt bichigdene, esvel yu ch bichigdehgui
+    return _bichih(shineTrackCode, () async {
+      final huuchin = await _parcels.doc(trackCode).get(_cachees);
+      final d = huuchin.data();
+      if (d == null) throw const AppException('Ачаа олдсонгүй');
+      final burtgesen = (d['history'] as Map)[ParcelStatus.registered.name];
+      final batch = _db.batch()
+        ..delete(huuchin.reference)
+        ..set(_parcels.doc(shineTrackCode), {
+          ...d,
+          'description': description,
+          // null bol ene achaa uuruu ilgeegdeegui baina
+          'history': {
+            ParcelStatus.registered.name:
+                burtgesen ?? FieldValue.serverTimestamp(),
+          },
+        });
+      await batch.commit();
+    }, horiglovol: _davhardsan);
   }
 
   @override
   Future<void> delete(String trackCode) =>
-      _bichih((tx) async => tx.delete(_parcels.doc(trackCode)));
+      _bichih(trackCode, () => _parcels.doc(trackCode).delete());
 
   @override
   Future<void> setWeight(
@@ -139,68 +167,91 @@ class FirebaseCloud implements CloudStore {
     required double jin,
     required int une,
   }) => _bichih(
-    (tx) async =>
-        tx.update(_parcels.doc(trackCode), {'weightKg': jin, 'price': une}),
+    trackCode,
+    () => _parcels.doc(trackCode).update({'weightKg': jin, 'price': une}),
   );
 
   // tuluv ba tuuh neg document-d tul hamtdaa bichigdene
   @override
   Future<void> changeStatus(String trackCode, ParcelStatus to) => _bichih(
-    (tx) async => tx.update(_parcels.doc(trackCode), {
+    trackCode,
+    () => _parcels.doc(trackCode).update({
       'status': to.name,
       'history.${to.name}': FieldValue.serverTimestamp(),
     }),
   );
 
+  static const _davhardsan = 'Энэ трак код бүртгэлтэй байна';
   static const _serverees = GetOptions(source: Source.server);
+  static const _cachees = GetOptions(source: Source.cache);
 
-  // nevtreegui bol aldaa shidne
-  String get _uid {
-    final user = _auth.currentUser;
-    // internetgui uyed SQLite-aar nevtersen bol Firebase session baihgui
-    if (user == null) {
-      throw const AppException('Интернэттэй үедээ гараад дахин нэвтэрнэ үү');
-    }
-    return user.uid;
-  }
+  // internetgui uyed SQLite-aar nevtersen bol Firebase session baihgui
+  static const _sessionAldaa = AppException(
+    'Интернэттэй үедээ гараад дахин нэвтэрнэ үү',
+  );
 
-  // transaction n internetgui uyed daraalald orohgui, shuud aldaa ugnu
+  String get _uid => (_auth.currentUser ?? (throw _sessionAldaa)).uid;
+
+  @override
+  void nevtersenShalgah() => _uid;
+
+  final _tatgalzsan = StreamController<String>.broadcast();
+
+  @override
+  Stream<String> get tatgalzsan => _tatgalzsan.stream;
+
+  // Firestore bichiltiig shuud utsandaa hadgalaad server ruu ilgeene
+  // internettei bol server-iin hariug huleene, ingesneer aldaa shuud haragdana
+  // hugatsaandaa hariu irehgui bol daraalald uldeegeed tsaash yavna
   Future<void> _bichih(
-    Future<void> Function(Transaction tx) uildel, {
+    String trackCode,
+    Future<void> Function() uildel, {
     String? horiglovol,
-  }) => _barih(() {
-    _uid;
-    return _db.runTransaction(uildel, timeout: _hugatsaa);
+  }) => _barih(() async {
+    final ilgeelt = uildel();
+    try {
+      await ilgeelt.timeout(_hariuHuleeh);
+    } on TimeoutException {
+      unawaited(
+        ilgeelt.catchError((Object e) {
+          final aldaa = e is FirebaseException
+              ? _oilgomjtoi(e, horiglovol: horiglovol)
+              : e;
+          _tatgalzsan.add('$trackCode: ${aldaaText(aldaa)}');
+        }),
+      );
+    }
   }, horiglovol: horiglovol);
 
-  // Firebase-iin aldaag user-t oilgomjtoi AppException bolgono
   Future<T> _barih<T>(Future<T> Function() uildel, {String? horiglovol}) async {
     try {
       return await uildel().timeout(_hugatsaa * 2);
     } on TimeoutException {
       throw const OfflineException();
     } on FirebaseException catch (e) {
-      debugPrint('firebase: ${e.code} ${e.message}');
-      throw switch (e.code) {
-        'network-request-failed' ||
-        'unavailable' ||
-        'deadline-exceeded' => const OfflineException(),
-        'email-already-in-use' => const AppException(
-          'Энэ утас бүртгэлтэй байна',
-        ),
-        // ali n buruug helehgui
-        'invalid-credential' ||
-        'wrong-password' ||
-        'user-not-found' => const AppException('Утас эсвэл нууц үг буруу'),
-        'too-many-requests' => const AppException(
-          'Олон удаа оролдлоо. Түр хүлээгээд дахин оролдоно уу',
-        ),
-        'permission-denied' || 'not-found' => AppException(
-          horiglovol ?? 'Сервер зөвшөөрсөнгүй. Жагсаалтаа шинэчилнэ үү',
-        ),
-        _ => const AppException('Серверийн алдаа гарлаа. Дахин оролдоно уу'),
-      };
+      throw _oilgomjtoi(e, horiglovol: horiglovol);
     }
+  }
+
+  // Firebase-iin aldaag user-t oilgomjtoi AppException bolgono
+  static AppException _oilgomjtoi(FirebaseException e, {String? horiglovol}) {
+    debugPrint('firebase: ${e.code} ${e.message}');
+    return switch (e.code) {
+      'network-request-failed' ||
+      'unavailable' ||
+      'deadline-exceeded' => const OfflineException(),
+      'email-already-in-use' => const AppException('Энэ утас бүртгэлтэй байна'),
+      // ali n buruug helehgui
+      'invalid-credential' ||
+      'wrong-password' ||
+      'user-not-found' => const AppException('Утас эсвэл нууц үг буруу'),
+      'too-many-requests' => const AppException(
+        'Олон удаа оролдлоо. Түр хүлээгээд дахин оролдоно уу',
+      ),
+      'permission-denied' ||
+      'not-found' => AppException(horiglovol ?? 'Сервер зөвшөөрсөнгүй'),
+      _ => const AppException('Серверийн алдаа гарлаа. Дахин оролдоно уу'),
+    };
   }
 
   static CloudUser _userFrom(String uid, Map<String, dynamic> d) => (
@@ -209,6 +260,10 @@ class FirebaseCloud implements CloudStore {
     phone: d['phone'] as String,
     role: UserRole.values.byName(d['role'] as String),
   );
+
+  static List<CloudParcel> _parcelsFrom(
+    QuerySnapshot<Map<String, dynamic>> snap,
+  ) => [for (final d in snap.docs) _parcelFrom(d.id, d.data())];
 
   static CloudParcel _parcelFrom(String id, Map<String, dynamic> d) => (
     trackCode: id,
@@ -219,8 +274,11 @@ class FirebaseCloud implements CloudStore {
     price: (d['price'] as num?)?.toInt(),
     tuuh: {
       for (final MapEntry(:key, :value) in (d['history'] as Map).entries)
-        ParcelStatus.values.byName(key as String): (value as Timestamp)
-            .toDate(),
+        ParcelStatus.values.byName(key as String): _ognoo(value),
     },
   );
+
+  // serverTimestamp ilgeegdeh hurtel null baidag
+  static DateTime _ognoo(Object? t) =>
+      t is Timestamp ? t.toDate() : DateTime.now();
 }

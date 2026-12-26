@@ -40,6 +40,15 @@ class UserDao {
     });
   }
 
+  Future<Set<String>> uids() async {
+    final rows = await _db.query(
+      'users',
+      columns: ['uid'],
+      where: 'uid IS NOT NULL',
+    );
+    return {for (final r in rows) r['uid'] as String};
+  }
+
   Future<AppUser?> findById(int id) async {
     final rows = await _db.query('users', where: 'id = ?', whereArgs: [id]);
     return rows.isEmpty ? null : AppUser.fromMap(rows.first);

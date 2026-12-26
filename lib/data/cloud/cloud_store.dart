@@ -15,8 +15,13 @@ typedef CloudParcel = ({
   Map<ParcelStatus, DateTime> tuuh,
 });
 
+// Firestore-iin neg udaagiin zurag
+// internetgui: server-ees bish, utsan deerh cache-ees irsen
+typedef CloudZurag = ({List<CloudParcel> achaanuud, bool internetgui});
+
 // uulen talin uildluud. app deer FirebaseCloud, test deer FakeCloud
-// internetgui bol OfflineException shidne
+// burtguuleh, nevtreh, users: internetgui bol OfflineException shidne
+// achaanii bichilt: internetgui bol daraalald orood, daraa n ilgeegdene
 abstract class CloudStore {
   Future<CloudUser> register({
     required String name,
@@ -29,8 +34,18 @@ abstract class CloudStore {
   // zuvhun admin
   Future<List<CloudUser>> users();
 
+  // Firebase session baihgui bol aldaa shidne
+  void nevtersenShalgah();
+
+  // uurchlugduh burt shine zurag irne
   // ownerUid null bol buh achaa, zuvhun admin
+  Stream<CloudZurag> sonsoh({String? ownerUid});
+
+  // utsan deerh cache: ilgeegdeegui baigaa bichilt bas orson
   Future<List<CloudParcel>> parcels({String? ownerUid});
+
+  // daraalald baisan bichiltiig server suuld n tatgalzval text irne
+  Stream<String> get tatgalzsan;
 
   Future<void> add({required String trackCode, required String description});
   Future<void> update(

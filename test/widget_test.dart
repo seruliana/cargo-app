@@ -1,6 +1,7 @@
 import 'package:cargo_app/app.dart';
 import 'package:cargo_app/core/app_config.dart';
 import 'package:cargo_app/data/local/app_database.dart';
+import 'package:cargo_app/models/parcel_status.dart';
 import 'package:cargo_app/screens/admin_home_screen.dart';
 import 'package:cargo_app/screens/login_screen.dart';
 import 'package:cargo_app/screens/user_home_screen.dart';
@@ -198,19 +199,45 @@ void main() {
     expect(find.text('Ачаа алга'), findsOneWidget);
   });
 
-  testWidgets('интернэтгүй үед хадгалсан ачаа, сануулга харагдана', (
+  testWidgets('өөр утасны өөрчлөлт товч даралгүй харагдана', (tester) async {
+    await openApp(tester);
+    await register(tester);
+    await cloud.add(trackCode: 'ABCD1234', description: 'Ном');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('ABCD1234'));
+    await tester.pumpAndSettle();
+    expect(find.text('Засах'), findsOneWidget);
+
+    // delgerengui neelttei baihad admin huleej avsan
+    await cloud.changeStatus('ABCD1234', ParcelStatus.warehouse);
+    await tester.pumpAndSettle();
+    expect(find.text('Засах'), findsNothing);
+  });
+
+  testWidgets('интернэтгүй үед нэмж болно, татгалзвал мэдэгдэнэ', (
     tester,
   ) async {
     await openApp(tester);
     await register(tester);
-    await cloud.add(trackCode: 'ABCD1234', description: 'Ном');
-    await tester.tap(find.byTooltip('Шинэчлэх'));
+    cloud.offline = true;
+    await tester.pumpAndSettle(const Duration(seconds: 3));
+    expect(find.textContaining('Интернэтгүй байна'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Ачаа нэмэх'));
     await tester.pumpAndSettle();
+    await fill(tester, 'Трак код', 'abcd1234');
+    await fill(tester, 'Барааны тайлбар', 'Ном');
+    await submit(tester, 'Нэмэх');
     expect(find.text('ABCD1234'), findsOneWidget);
 
-    cloud.offline = true;
-    await openApp(tester);
-    expect(find.text('ABCD1234'), findsOneWidget);
-    expect(find.textContaining('Интернэт холболтоо'), findsOneWidget);
+    cloud.offline = false;
+    cloud.tatgalzah('ABCD1234');
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Интернэтгүй байна'), findsNothing);
+    expect(find.text('ABCD1234'), findsNothing);
+    expect(find.textContaining('Хадгалагдсангүй'), findsOneWidget);
+    await tester.tap(find.byTooltip('Хаах'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Хадгалагдсангүй'), findsNothing);
   });
 }

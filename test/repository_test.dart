@@ -6,6 +6,7 @@ import 'package:cargo_app/data/local/parcel_dao.dart';
 import 'package:cargo_app/data/local/user_dao.dart';
 import 'package:cargo_app/data/parcel_repository.dart';
 import 'package:cargo_app/models/app_user.dart';
+import 'package:cargo_app/models/parcel.dart';
 import 'package:cargo_app/models/parcel_status.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -43,6 +44,16 @@ void main() {
   Future<AppUser> registerBat() =>
       auth.register(name: 'Бат', phone: '99112233', password: 'secret1');
 
+  // Firebase deer hen nevtersen n hen-tei ijil baih yostoi
+  Future<Parcel> nemeh(
+    AppUser hen, {
+    required String trackCode,
+    required String description,
+  }) {
+    cloud.uid = hen.uid;
+    return parcels.add(hen, trackCode: trackCode, description: description);
+  }
+
   final throwsApp = throwsA(isA<AppException>());
 
   test('бэлэн админ нэвтэрнэ, буруу нууц үгээр нэвтрэхгүй', () async {
@@ -64,10 +75,10 @@ void main() {
 
   test('трак код том үсгээр хадгалагдана, давхардахгүй', () async {
     final bat = await registerBat();
-    final p = await parcels.add(bat, trackCode: 'abcd1234', description: 'Ном');
+    final p = await nemeh(bat, trackCode: 'abcd1234', description: 'Ном');
     expect(p.trackCode, 'ABCD1234');
     await expectLater(
-      parcels.add(bat, trackCode: 'ABCD1234', description: 'Ном'),
+      nemeh(bat, trackCode: 'ABCD1234', description: 'Ном'),
       throwsApp,
     );
     expect((await parcels.myParcels(bat)).length, 1);
@@ -76,7 +87,7 @@ void main() {
   test('төлөв нэг алхам урагшилж түүхэнд бичигдэнэ', () async {
     final bat = await registerBat();
     final admin = await loginAdmin();
-    final p = await parcels.add(bat, trackCode: 'ABCD1234', description: 'Ном');
+    final p = await nemeh(bat, trackCode: 'ABCD1234', description: 'Ном');
 
     await expectLater(parcels.advance(bat, p.id), throwsApp);
     final moved = await parcels.advance(admin, p.id);
@@ -101,13 +112,9 @@ void main() {
         password: 'secret1',
       );
       admin = await loginAdmin();
-      final p = await parcels.add(
-        bat,
-        trackCode: 'ABCD1234',
-        description: 'Ном',
-      );
+      final p = await nemeh(bat, trackCode: 'ABCD1234', description: 'Ном');
       id = p.id;
-      await parcels.add(dorj, trackCode: 'XYZ98765', description: 'Гутал');
+      await nemeh(dorj, trackCode: 'XYZ98765', description: 'Гутал');
     });
 
     Future<void> zasah(AppUser hen, String trackCode) =>
@@ -154,11 +161,7 @@ void main() {
     setUp(() async {
       bat = await registerBat();
       admin = await loginAdmin();
-      final p = await parcels.add(
-        bat,
-        trackCode: 'ABCD1234',
-        description: 'Ном',
-      );
+      final p = await nemeh(bat, trackCode: 'ABCD1234', description: 'Ном');
       id = p.id;
     });
 
@@ -183,11 +186,7 @@ void main() {
         phone: '88001122',
         password: 'secret1',
       );
-      final p2 = await parcels.add(
-        dorj,
-        trackCode: 'XYZ98765',
-        description: 'Гутал',
-      );
+      final p2 = await nemeh(dorj, trackCode: 'XYZ98765', description: 'Гутал');
       await parcels.advance(admin, p2.id);
 
       Future<List<String>> haih({
@@ -236,29 +235,61 @@ void main() {
 
     setUp(() async {
       bat = await registerBat();
-      await parcels.add(bat, trackCode: 'ABCD1234', description: 'Ном');
+      await nemeh(bat, trackCode: 'ABCD1234', description: 'Ном');
     });
 
-    test('интернэтгүй үед бичихгүй, хоёр тал ижил үлдэнэ', () async {
+    test('интернэтгүй үед бичсэн нь хоёр талд орно', () async {
       cloud.offline = true;
       final id = (await parcels.myParcels(bat)).single.id;
-      await expectLater(
-        parcels.add(bat, trackCode: 'NEWCODE99', description: 'Ном'),
-        throwsApp,
-      );
-      await expectLater(parcels.delete(bat, id), throwsApp);
-      await expectLater(parcels.sync(bat), throwsApp);
-      expect((await parcels.myParcels(bat)).single.trackCode, 'ABCD1234');
-      expect(cloud.achaanuud.keys, ['ABCD1234']);
+      await nemeh(bat, trackCode: 'NEWCODE99', description: 'Гутал');
+      await parcels.delete(bat, id);
+      expect((await parcels.myParcels(bat)).single.trackCode, 'NEWCODE99');
+      expect(cloud.achaanuud.keys, ['NEWCODE99']);
     });
 
-    test('өөр утсанд хийсэн өөрчлөлт sync-ээр ирнэ', () async {
+    test('Firebase session байхгүй бол хаана ч бичихгүй', () async {
+      await cloud.logout();
+      await expectLater(
+        parcels.add(bat, trackCode: 'NEWCODE99', description: 'Гутал'),
+        throwsApp,
+      );
+      expect((await parcels.myParcels(bat)).single.trackCode, 'ABCD1234');
+    });
+
+    test('серверт байгаа бусдын код бол SQLite өөрчлөгдөхгүй', () async {
+      await cloud.add(trackCode: 'NEWCODE99', description: 'Гутал');
+      final id = (await parcels.myParcels(bat)).single.id;
+      cloud.achaanuud['XYZ98765'] = (
+        trackCode: 'XYZ98765',
+        ownerUid: 'busad',
+        description: 'Гутал',
+        status: ParcelStatus.registered,
+        weightKg: null,
+        price: null,
+        tuuh: {ParcelStatus.registered: DateTime.now()},
+      );
+      await expectLater(
+        parcels.update(bat, id, trackCode: 'XYZ98765', description: 'Ном'),
+        throwsApp,
+      );
+      expect(
+        (await parcels.detail(bat, id)).achaa.parcel.trackCode,
+        'ABCD1234',
+      );
+    });
+
+    test('өөр утсанд хийсэн өөрчлөлт өөрөө ирнэ', () async {
+      final sub = parcels.sonsoh(bat).listen((_) {});
+      addTearDown(sub.cancel);
+      await parcels.shinechlegdsen.first;
       final id = (await parcels.myParcels(bat)).single.id;
       // ene utsiig toirch, uur utasnaas uurchilsun met
       await cloud.changeStatus('ABCD1234', ParcelStatus.warehouse);
       await cloud.setWeight('ABCD1234', jin: 2, une: 6200);
       await cloud.add(trackCode: 'NEWCODE99', description: 'Гутал');
-      await parcels.sync(bat);
+      await parcels.shinechlegdsen
+          .asyncMap((_) => parcels.myParcels(bat))
+          .firstWhere((l) => l.length == 2);
 
       final p = (await parcels.myParcels(bat)).last;
       expect(p.id, id, reason: 'id хэвээр');
@@ -268,10 +299,9 @@ void main() {
         ParcelStatus.registered,
         ParcelStatus.warehouse,
       ]);
-      expect((await parcels.myParcels(bat)).length, 2);
 
       await cloud.delete('NEWCODE99');
-      await parcels.sync(bat);
+      await parcels.shinechlegdsen.first;
       expect((await parcels.myParcels(bat)).single.id, id);
     });
 
@@ -281,7 +311,7 @@ void main() {
       await db.delete('users', where: "role = 'user'");
       final admin = await loginAdmin();
       expect(await parcels.search(admin), isEmpty);
-      await parcels.sync(admin);
+      await parcels.sonsoh(admin).first;
       final e = (await parcels.search(admin)).single;
       expect(e.ezniiNer, 'Бат');
       expect(e.ezniiUtas, '99112233');

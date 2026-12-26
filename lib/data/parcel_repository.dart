@@ -1,4 +1,4 @@
-import 'package:sqflite/sqflite.dart' show DatabaseException;
+import 'dart:async';
 
 import '../core/app_exception.dart';
 import '../core/parcel_rules.dart';
@@ -11,8 +11,8 @@ import 'cloud/cloud_store.dart';
 import 'local/parcel_dao.dart';
 import 'local/user_dao.dart';
 
-// durem shalgaad ehleed Firestore, daraa n SQLite-d bichne
-// Firestore tatgalzval SQLite uurchlugduhgui, 2 tal zurchihgui
+// durem shalgaad Firestore ba SQLite-d bichne
+// Firestore-iin uurchlultiig sonsoj SQLite-d huulna
 // hen = uildel hiij bui hun
 class ParcelRepository {
   ParcelRepository(this._parcels, this._users, this._cloud);
@@ -21,20 +21,61 @@ class ParcelRepository {
   final UserDao _users;
   final CloudStore _cloud;
 
-  // Firestore -> SQLite. delgetsuud urgelj SQLite-aas unshina
-  Future<void> sync(AppUser hen) async {
+  // SQLite shinechlegdeh burt, delgetsuud eniig sonsood dahin unshina
+  final _shinechlegdsen = StreamController<void>.broadcast();
+  Stream<void> get shinechlegdsen => _shinechlegdsen.stream;
+
+  Stream<String> get tatgalzsan => _cloud.tatgalzsan;
+
+  // yag odoo hiigdej bui bichiltiin too
+  int _bichijBaina = 0;
+
+  // Firestore-iin snapshots() -> SQLite. utga n internetgui eseh
+  // delgetsuud urgelj SQLite-aas unshina
+  Stream<bool> sonsoh(AppUser hen) =>
+      _cloud.sonsoh(ownerUid: _hyazgaar(hen)).asyncMap((zurag) async {
+        // bichij duusaad _bichih uuruu huulna
+        if (_bichijBaina == 0) await _huulah(hen, zurag.achaanuud);
+        return zurag.internetgui;
+      });
+
+  // admin buh achaa, user zuvhun uuriinhuu
+  String? _hyazgaar(AppUser hen) => hen.isAdmin ? null : hen.uid ?? '';
+
+  Future<void> _huulah(AppUser hen, List<CloudParcel> achaanuud) async {
     if (hen.isAdmin) {
-      for (final u in await _cloud.users()) {
-        await _users.save(u);
+      // shine ezen garval hereglegchdiig tatna
+      final medeh = await _users.uids();
+      if (achaanuud.any((a) => !medeh.contains(a.ownerUid))) {
+        for (final u in await _cloud.users()) {
+          await _users.save(u);
+        }
       }
-      await _parcels.replaceAll(await _cloud.parcels());
-    } else {
-      final uid = hen.uid;
-      if (uid == null) return;
-      final achaanuud = await _cloud.parcels(ownerUid: uid);
-      await _parcels.replaceAll(achaanuud, ownerId: hen.id);
+    }
+    await _parcels.replaceAll(achaanuud, ownerId: hen.isAdmin ? null : hen.id);
+    if (!_shinechlegdsen.isClosed) _shinechlegdsen.add(null);
+  }
+
+  // ehleed Firestore, daraa n SQLite. server tatgalzval SQLite uurchlugduhgui
+  // internetgui bol Firestore daraalald avaad daraa n ilgeene
+  Future<T> _bichih<T>(
+    AppUser hen, {
+    required Future<void> Function() firestore,
+    required Future<T> Function() sqlite,
+  }) async {
+    _cloud.nevtersenShalgah();
+    _bichijBaina++;
+    try {
+      await firestore();
+      return await sqlite();
+    } finally {
+      _bichijBaina--;
+      // ene hoorond alghassan uurchlultiig nuhuj huulna
+      await _huulah(hen, await _cloud.parcels(ownerUid: _hyazgaar(hen)));
     }
   }
+
+  void haah() => _shinechlegdsen.close();
 
   Future<Parcel> add(
     AppUser hen, {
@@ -45,9 +86,11 @@ class ParcelRepository {
     _talbarShalgah(trackCode, description);
     final code = normalizeTrackCode(trackCode);
     final tailbar = description.trim();
-    await _cloud.add(trackCode: code, description: tailbar);
-    final id = await _davhardalShalgah(
-      () => _parcels.insert(
+    await _codeSulEseh(code);
+    final id = await _bichih(
+      hen,
+      firestore: () => _cloud.add(trackCode: code, description: tailbar),
+      sqlite: () => _parcels.insert(
         trackCode: code,
         description: tailbar,
         ownerId: hen.id,
@@ -69,13 +112,16 @@ class ParcelRepository {
     _talbarShalgah(trackCode, description);
     final code = normalizeTrackCode(trackCode);
     final tailbar = description.trim();
-    await _cloud.update(
-      parcel.trackCode,
-      shineTrackCode: code,
-      description: tailbar,
-    );
-    final changed = await _davhardalShalgah(
-      () => _parcels.update(parcelId, trackCode: code, description: tailbar),
+    if (code != parcel.trackCode) await _codeSulEseh(code);
+    final changed = await _bichih(
+      hen,
+      firestore: () => _cloud.update(
+        parcel.trackCode,
+        shineTrackCode: code,
+        description: tailbar,
+      ),
+      sqlite: () =>
+          _parcels.update(parcelId, trackCode: code, description: tailbar),
     );
     if (!changed) throw const AppException('Төлөв аль хэдийн өөрчлөгдсөн');
     return _require(parcelId);
@@ -86,8 +132,11 @@ class ParcelRepository {
     final parcel = await _require(parcelId);
     final aldaa = zasahAldaa(hen, parcel);
     if (aldaa != null) throw AppException(aldaa);
-    await _cloud.delete(parcel.trackCode);
-    final changed = await _parcels.delete(parcelId);
+    final changed = await _bichih(
+      hen,
+      firestore: () => _cloud.delete(parcel.trackCode),
+      sqlite: () => _parcels.delete(parcelId),
+    );
     if (!changed) throw const AppException('Төлөв аль хэдийн өөрчлөгдсөн');
   }
 
@@ -98,11 +147,11 @@ class ParcelRepository {
     final parcel = await _require(parcelId);
     final aldaa = tuluvAldaa(hen, parcel);
     if (aldaa != null) throw AppException(aldaa);
-    await _cloud.changeStatus(parcel.trackCode, parcel.status.next!);
-    final changed = await _parcels.changeStatus(
-      parcelId,
-      parcel.status,
-      parcel.status.next!,
+    final daraagiin = parcel.status.next!;
+    final changed = await _bichih(
+      hen,
+      firestore: () => _cloud.changeStatus(parcel.trackCode, daraagiin),
+      sqlite: () => _parcels.changeStatus(parcelId, parcel.status, daraagiin),
     );
     if (!changed) throw const AppException('Төлөв аль хэдийн өөрчлөгдсөн');
     return _require(parcelId);
@@ -115,8 +164,11 @@ class ParcelRepository {
     if (aldaa != null) throw AppException(aldaa);
     final jin = parseWeight(jinText)!;
     final une = uneBodoh(jin);
-    await _cloud.setWeight(parcel.trackCode, jin: jin, une: une);
-    final changed = await _parcels.setWeight(parcelId, jin: jin, une: une);
+    final changed = await _bichih(
+      hen,
+      firestore: () => _cloud.setWeight(parcel.trackCode, jin: jin, une: une),
+      sqlite: () => _parcels.setWeight(parcelId, jin: jin, une: une),
+    );
     if (!changed) throw const AppException('Төлөв аль хэдийн өөрчлөгдсөн');
     return _require(parcelId);
   }
@@ -155,15 +207,11 @@ class ParcelRepository {
     if (aldaa != null) throw AppException(aldaa);
   }
 
-  // track code davhardval db-iin UNIQUE aldaag oilgomjtoi text bolgono
-  Future<T> _davhardalShalgah<T>(Future<T> Function() bichih) async {
-    try {
-      return await bichih();
-    } on DatabaseException catch (e) {
-      if (e.isUniqueConstraintError()) {
-        throw const AppException('Энэ трак код бүртгэлтэй байна');
-      }
-      rethrow;
+  // internetgui uyed ch uuriin davhar code-iig shuud barina
+  // busad hunii code-toi davhardval server tatgalzana
+  Future<void> _codeSulEseh(String code) async {
+    if (await _parcels.codeBaigaa(code)) {
+      throw const AppException('Энэ трак код бүртгэлтэй байна');
     }
   }
 

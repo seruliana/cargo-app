@@ -92,6 +92,16 @@ class ParcelDao {
     return rows.isEmpty ? null : Parcel.fromMap(rows.first);
   }
 
+  Future<bool> codeBaigaa(String trackCode) async {
+    final rows = await _db.query(
+      'parcels',
+      columns: ['id'],
+      where: 'track_code = ?',
+      whereArgs: [trackCode],
+    );
+    return rows.isNotEmpty;
+  }
+
   Future<List<Parcel>> findByOwner(int ownerId) async {
     final rows = await _db.query(
       'parcels',
